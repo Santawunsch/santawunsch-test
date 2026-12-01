@@ -893,7 +893,114 @@ $('heard').textContent='';
 $('answer').value='';
 renderParents();
 };
+// SantaWunsch Version 1.6
+const originalSay = say;
+const originalStopAudio = stopAudio;
+let browserVoiceOnly = false;
+let browserSpeech = null;
 
+stopAudio = function(){
+  originalStopAudio();
+  if(window.speechSynthesis){
+    window.speechSynthesis.cancel();
+  }
+  browserSpeech = null;
+};
+
+function speakBrowser(text){
+  stopListening();
+  stopAudio();
+
+  const token = generation;
+
+  if(!window.speechSynthesis){
+    status.textContent = text;
+    controls();
+    return;
+  }
+
+  speaking = true;
+  controls();
+  status.textContent = text;
+
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = 'de-DE';
+  speech.rate = 0.88;
+  speech.pitch = 0.85;
+  speech.volume = 1;
+
+  const voices = speechSynthesis.getVoices();
+
+  const germanVoice =
+    voices.find(v =>
+      v.lang.startsWith('de') &&
+      /male|stefan|hans|markus/i.test(v.name) &&
+      !/female/i.test(v.name)
+    ) ||
+    voices.find(v => v.lang.startsWith('de'));
+
+  if(germanVoice){
+    speech.voice = germanVoice;
+  }
+
+  browserSpeech = speech;
+
+  function done(){
+    if(token !== generation)return;
+
+    speaking = false;
+    browserSpeech = null;
+    controls();
+
+    if(active){
+      scheduleListening();
+    }else{
+      password = '';
+      childName = '';
+      history = [];
+    }
+  }
+
+  speech.onend = done;
+  speech.onerror = ()=>{
+    status.textContent =
+      text + ' – Ersatzstimme nicht verfügbar.';
+    done();
+  };
+
+  speechSynthesis.speak(speech);
+}
+
+say = async function(text, remember = true){
+  if(browserVoiceOnly){
+    if(remember){
+      history.push({
+        role:'assistant',
+        content:text
+      });
+    }
+    speakBrowser(text);
+    return;
+  }
+
+  await originalSay(text, remember);
+
+  if(status.textContent.includes(
+    'Sprachdienst nicht verfügbar'
+  )){
+    browserVoiceOnly = true;
+    speakBrowser(text);
+  }
+};
+
+document.querySelectorAll('small').forEach(el=>{
+  if(el.textContent.includes(
+    'SantaWunsch – Version 1.5'
+  )){
+    el.textContent =
+      'SantaWunsch – Version 1.6';
+  }
+});
 controls();
 </script>
 </body>
