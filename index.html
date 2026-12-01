@@ -6,96 +6,111 @@
 <title>SantaWunsch</title>
 <style>
 body{margin:0;background:#103d30;color:#fff8df;font:18px system-ui;text-align:center}
-main{max-width:680px;margin:auto;padding:20px}
+main,section{max-width:680px;margin:auto;padding:20px}
 h1{color:#f5d17b}
 video{width:100%;border-radius:20px;background:#08291e}
 button,input{font:inherit;padding:12px;border-radius:12px;border:0;margin:6px;max-width:90%}
 button{background:#a82d35;color:white;cursor:pointer}
 button:disabled{opacity:.5}
-section{background:#ffffff12;border:1px solid #d5b66c;border-radius:18px;padding:15px;margin-top:18px}
 small{display:block;color:#e5d9bb}
 audio{max-width:100%}
-#heard{color:#f5d17b;font-size:15px;min-height:22px}
-label{display:block;font-size:15px;margin:12px}
+#heard{color:#f5d17b;font-size:15px}
+label{display:block;margin:12px;font-size:15px}
 [hidden]{display:none!important}
-#parentArea{max-width:640px;margin:20px auto;padding:20px;box-sizing:border-box;background:#fff8e7;color:#173e30;border:2px solid #d5b66c;border-radius:20px}
+#parentArea{background:#fff8e7;color:#173e30;border:2px solid #d5b66c;border-radius:20px;margin:20px auto}
 #parentArea h2{color:#a82d35}
 #parentArea small{color:#526457}
-#parentArea input{box-sizing:border-box;width:100%;border:1px solid #c9b57d}
+#parentArea input{border:1px solid #c9b57d;width:90%;box-sizing:border-box}
 .parentWish{background:white;border:1px solid #d5b66c;border-radius:15px;padding:15px;margin:15px 0}
 .parentShop{display:block;background:#103d30;color:white;padding:12px;margin:8px 0;border-radius:10px;text-decoration:none}
-#parentArea button{font-size:15px}
 </style>
 </head>
 <body>
-<main id="childArea">
+
+<main id="childView">
 <h1>🎅 SantaWunsch</h1>
 <p>Kleine Wünsche. Große Weihnachtsmagie.</p>
+
 <video id="film" src="5801.mp4" playsinline preload="metadata"></video>
-<p id="status" role="status">Ruf den Weihnachtsmann an!</p>
+
+<p id="status">Ruf den Weihnachtsmann an!</p>
 <p id="heard"></p>
-<section id="login">
+
+<div id="login">
 <small>Testzugang für Erwachsene</small>
 <input id="pw" type="password" placeholder="Testpasswort" autocomplete="off">
-</section>
+</div>
+
 <button id="start">🔔 Weihnachtsmann anrufen</button>
 <button id="mic" disabled>🎙️ Sprechen</button>
 <button id="end" disabled>Gespräch beenden</button>
-<label><input id="auto" type="checkbox"> Automatisch wieder zuhören</label>
+
+<label>
+<input id="auto" type="checkbox">
+Automatisch wieder zuhören
+</label>
+
 <audio id="player" controls hidden></audio>
+
 <form id="form">
 <input id="answer" placeholder="Oder hier antworten" autocomplete="off" disabled>
 <button id="send" disabled>Antworten</button>
 </form>
-<small>Digitaler Weihnachtsmann mit KI. Testversion ausschließlich für Erwachsene. Gesprächsinhalte werden an Cloudflare und Antworten an ElevenLabs übertragen. Die Spracherkennung kann Audio an den Browseranbieter übertragen. Bitte keine persönlichen Daten eingeben.</small>
+
 <button id="parentOpen">🔒 Zum Elternbereich</button>
+
+<small>Digitaler Weihnachtsmann mit KI. Testversion nur für Erwachsene. Bitte Fantasienamen verwenden. Gesprächsinhalte werden an Cloudflare und Sprachausgaben an ElevenLabs übertragen. Die Spracherkennung kann Audio an den Browseranbieter übertragen.</small>
+
+<p><small>SantaWunsch – Version 1.5</small></p>
 </main>
 
 <section id="parentArea" hidden>
 <h2>🎁 SantaWunsch Elternbereich</h2>
 <p>Kleine Wünsche. Große Weihnachtsmagie.</p>
-<small>Hier kannst du die erkannten Weihnachtswünsche prüfen, bearbeiten und nach Produkten suchen.</small>
+<small>Weihnachtswünsche prüfen, bearbeiten und passende Produkte suchen.</small>
 <div id="parentCards"></div>
 <button id="parentAdd">＋ Wunsch hinzufügen</button>
 <button id="parentCopy">Wunschzettel kopieren</button>
-<button id="parentClear">Wunschzettel löschen</button>
+<button id="parentClear">Alle Wünsche löschen</button>
 <button id="parentBack">Zurück zum Weihnachtsmann</button>
-<p><small>Testversion ohne Live-Preise und Affiliate-Links. Wunschangaben bleiben im aktuellen Seitenfenster. Bitte vor der Produktsuche alle Angaben prüfen und persönliche Daten entfernen.</small></p>
+<p><small>Testversion: Keine Live-Preise oder Affiliate-Links. Bitte Suchbegriffe prüfen und persönliche Daten entfernen.</small></p>
 </section>
 
 <script>
 const $=id=>document.getElementById(id);
 const film=$('film');
-const status=$('status');
 const player=$('player');
+const status=$('status');
 
 const API='https://noisy-forest-10a5santawunsch-stimme.santawish-office.workers.dev/';
 const KI='https://santawunsch-ki.santawish-office.workers.dev/';
+
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
 let active=false;
 let speaking=false;
 let listening=false;
 let password='';
+let childName='';
+let stage='name';
 let wishes=[];
 let history=[];
-let mode='intro';
+let pending='';
 let questions=0;
-let turn=0;
-let generation=0;
-let controller=null;
 let recognition=null;
+let controller=null;
+let generation=0;
 let autoTimer=null;
 let silenceTimer=null;
 let limitTimer=null;
 
 function controls(){
+$('start').disabled=active||speaking;
+$('mic').disabled=!active||speaking||!SR;
+$('mic').textContent=listening?'⏹️ Fertig gesprochen':'🎙️ Sprechen';
 $('answer').disabled=!active||speaking||listening;
 $('send').disabled=!active||speaking||listening;
-$('mic').disabled=!active||!SR||speaking;
-$('mic').textContent=listening?'⏹️ Fertig gesprochen':'🎙️ Sprechen';
 $('end').disabled=!active;
-$('start').disabled=active||speaking;
 $('parentOpen').disabled=active||speaking||listening;
 }
 
@@ -114,7 +129,6 @@ controls();
 
 function stopAudio(){
 generation++;
-clearTimeout(autoTimer);
 if(controller)controller.abort();
 player.onended=null;
 player.onerror=null;
@@ -137,7 +151,6 @@ c.resume();
 const o=c.createOscillator();
 const g=c.createGain();
 const t=c.currentTime+i*.14;
-o.type='sine';
 o.frequency.value=f;
 g.gain.setValueAtTime(.0001,t);
 g.gain.exponentialRampToValueAtTime(.045,t+.015);
@@ -155,18 +168,15 @@ function scheduleListening(){
 clearTimeout(autoTimer);
 if(active&&$('auto').checked&&SR){
 autoTimer=setTimeout(()=>{
-if(active&&!speaking&&!listening&&$('auto').checked){
+if(active&&!speaking&&!listening){
 startListening();
 }
-},950);
+},700);
 }
 }
 
 function voiceText(s){
-return s
-.replace(/ho[\s,!.…]+ho[\s,!.…]+ho[!.…]*/gi,'Ho! ... Ho! ... Hooo! ...')
-.replace(/oh[\s,!.…]+oh[\s,!.…]+oh[!.…]*/gi,'Oh ... oh ... oh!')
-.replace(/frohe Weihnachten/gi,'... frohe Weihnachten');
+return s.replace(/ho[\s,!.…]+ho[\s,!.…]+ho[!.…]*/gi,'Ho! ... Ho! ... Ho!');
 }
 
 async function say(s,remember=true){
@@ -180,7 +190,7 @@ history.push({role:'assistant',content:s});
 const token=generation;
 speaking=true;
 controls();
-status.textContent=s+' (Stimme wird geladen...)';
+status.textContent=s;
 controller=new AbortController();
 
 try{
@@ -195,7 +205,7 @@ signal:controller.signal
 });
 
 if(!r.ok){
-throw new Error(r.status===403?'Falsches Testpasswort':'Sprachdienst momentan nicht verfügbar');
+throw new Error(r.status===403?'Falsches Testpasswort':'Sprachdienst nicht verfügbar');
 }
 
 const blob=await r.blob();
@@ -203,30 +213,35 @@ if(token!==generation)return;
 
 player.src=URL.createObjectURL(blob);
 player.hidden=false;
-player.defaultPlaybackRate=0.88;
-player.playbackRate=0.88;
+player.defaultPlaybackRate=.93;
+player.playbackRate=.93;
 player.preservesPitch=true;
-status.textContent=s;
 
 player.onended=()=>{
 if(token!==generation)return;
 speaking=false;
 player.hidden=true;
 controls();
-if(!active){
-password='';
-history=[];
-}else{
+
+if(active){
 scheduleListening();
+}else{
+password='';
+childName='';
+history=[];
 }
 };
 
 player.onerror=()=>{
 if(token!==generation)return;
 speaking=false;
-status.textContent=s+' – Audio konnte nicht abgespielt werden.';
-if(!active)password='';
 controls();
+status.textContent=s+' – Audiofehler';
+if(!active){
+password='';
+childName='';
+history=[];
+}
 };
 
 try{
@@ -240,54 +255,66 @@ status.textContent=s+' – Bitte Play drücken.';
 }catch(e){
 if(token!==generation)return;
 speaking=false;
-status.textContent=s+' – '+e.message;
+
 if(e.message==='Falsches Testpasswort'){
 active=false;
 $('login').hidden=false;
 }
-if(!active)password='';
+
+if(!active){
+password='';
+childName='';
+history=[];
+}
+
+status.textContent=s+' – '+e.message;
 controls();
 }
 }
 
 function normalize(t){
 return t.trim()
-.replace(/\b(gabi|gabbi|gaby|gabby|gebbi|gebby|gebi|gäbbi|gääbi)\b/gi,'Gabby')
-.replace(/\bGabby(?:[\s,]+Gabby)+\b/gi,'Gabby')
-.replace(/\bGabby\s+(story|storys|stories)\b/gi,'Gabby $1')
-.replace(/\bnein(?:[\s,]+nein)+\b/gi,'Nein')
-.replace(/\bja(?:[\s,]+ja)+\b/gi,'Ja')
+.replace(/\b(gabi|gabbi|gaby|gabby|gebbi|gebi|geby)\b/gi,'Gabby')
 .replace(/\s+/g,' ')
 .trim();
 }
 
 function clean(t){
 return t.toLowerCase()
-.replace(/[.!?,;]+/g,' ')
+.replace(/[.,!?;:]/g,' ')
 .replace(/\s+/g,' ')
 .trim();
 }
 
 function negative(x){
-return /^(nein|nee|nö|nicht|nichts|nope|nein danke|lieber nicht|nicht wirklich|keine|keinen|keine mehr|keinen mehr|nichts mehr|nicht mehr|nein nein)$/.test(x)
-||/^(nein|nee|nö)\s+(danke|keine|keinen|nichts|nicht|das war|möchte ich nicht|will ich nicht|brauch ich nicht|brauche ich nicht|hab ich nicht|habe ich nicht|ich möchte nicht|ich will nicht|ich habe keine|ich hab keine)/.test(x)
-||/^(ich habe|ich hab|ich möchte|ich will|ich brauche|ich wünsche mir)\s+(keine|keinen|nichts)(\s|$)/.test(x);
+return /^(nein|nee|nö|nope|nicht|nichts|keine|keinen)(\s|$)/.test(x)
+||/^(lieber nicht|nicht wirklich|das war.?s|ich möchte nichts mehr|ich will nichts mehr|ich habe keine weiteren wünsche|ich wünsche mir nichts mehr|ich habe keinen wunsch mehr)$/.test(x);
 }
 
 function positive(x){
-return /^(ja|ja bitte|klar|gerne|natürlich|ja habe ich|ja hab ich|ja möchte ich|ja will ich)$/.test(x);
+return /^(ja|jep|jup|klar|gerne|natürlich|jawohl)(\s|$)/.test(x)
+&&!/\b(nicht|nein|keine|keinen)\b/.test(x);
 }
 
-function uncertain(x){
-return /^(egal|weiß ich nicht|weiss ich nicht|keine ahnung|was|hä|wie bitte)$/.test(x);
-}
+function finish(){
+if(!active)return;
 
-function wishName(t){
-return t
-.replace(/^(und\s+)?(ich wünsche mir|ich möchte gerne|ich hätte gerne|ich will gerne|ich möchte|ich hätte gern|ich will)\s+/i,'')
-.replace(/^(außerdem|noch)\s+/i,'')
-.replace(/[.!?]+$/,'')
-.trim();
+active=false;
+stopListening();
+stopAudio();
+film.pause();
+$('login').hidden=false;
+
+const name=childName?childName+', ':'';
+
+const message='Na, '+name+
+(wishes.length?'dann ist dein Wunschzettel fertig. ':'ich danke dir für unser schönes Gespräch. ')+
+'Ich habe mich sehr über deinen Anruf gefreut. Ich wünsche dir und deiner Familie frohe Weihnachten und eine schöne Bescherung!';
+
+history=[];
+childName='';
+pending='';
+say(message,false);
 }
 
 $('start').onclick=()=>{
@@ -298,22 +325,17 @@ status.textContent='Bitte zuerst das Testpasswort eingeben.';
 return;
 }
 
-if(wishes.length&&!confirm('Ein neuer Anruf ersetzt den bisherigen Wunschzettel. Fortfahren?')){
-password='';
-return;
-}
-
 $('pw').value='';
 $('login').hidden=true;
-active=true;
-speaking=true;
-mode='intro';
-questions=0;
-turn=0;
+$('heard').textContent='';
+childName='';
 history=[];
 wishes=[];
-$('heard').textContent='';
-$('answer').value='';
+pending='';
+questions=0;
+stage='name';
+active=true;
+speaking=true;
 controls();
 bells();
 
@@ -324,58 +346,67 @@ const token=generation;
 
 film.play().catch(()=>{
 if(active&&token===generation){
-mode='brav';
-say('Ho, ho, ho! Na, wen haben wir denn da? Na, warst du auch brav dieses Jahr?');
+say('Na, wie heißt du denn?',false);
 }
 });
 };
 
 film.onended=()=>{
-if(active&&mode==='intro'){
-mode='brav';
-say('Na, warst du auch brav dieses Jahr?');
-}
+if(!active)return;
+stage='name';
+speaking=false;
+status.textContent='Wie heißt du denn?';
+controls();
+scheduleListening();
 };
 
-function finish(){
-if(!active)return;
-
-active=false;
-mode='finished';
-stopListening();
-stopAudio();
-film.pause();
-$('login').hidden=false;
-$('answer').value='';
-controls();
-
-const text=(wishes.length
-?'Na, dann ist dein Wunschzettel fertig. '
-:'Na, dann wünsche ich dir eine schöne Weihnachtszeit. ')
-+'Ich habe mich sehr über deinen Anruf gefreut. Ho, ho, ho! Ich wünsche dir und deiner Familie frohe Weihnachten und eine schöne Bescherung!';
-
-say(text,false);
-history=[];
-}
-
-function more(){
-mode='more';
+function askMore(){
+stage='more';
+questions=0;
+pending='';
 
 const lines=[
 'Das ist aber ein schöner Wunsch von dir! Hast du noch einen Wunsch?',
-'Damit hättest du bestimmt viel Spaß! Wünschst du dir noch etwas?',
-'Das habe ich mir aufgeschrieben. Hast du noch einen Weihnachtswunsch?',
-'Na, dann steht das auf deinem Wunschzettel. Gibt es noch etwas, das du dir wünschst?'
+'Das habe ich mir aufgeschrieben. Wünschst du dir noch etwas?',
+'Na, dann steht das auf deinem Wunschzettel. Hast du noch einen Wunsch?'
 ];
 
-say(lines[turn++%lines.length]);
+say(lines[(wishes.length-1+lines.length)%lines.length]);
 }
 
-function addDetail(t){
-const w=wishes[wishes.length-1];
-if(w&&!w.details.includes(t)){
-w.details.push(t);
+function saveWish(item,details=[]){
+item=item.trim();
+
+if(item&&!wishes.some(w=>clean(w.item)===clean(item))){
+wishes.push({item,details});
 }
+
+askMore();
+}
+
+function newWish(t){
+pending=t;
+questions=0;
+
+if(/gabby\s+gabby|toy\s*story/i.test(t)&&/gabby/i.test(t)){
+stage='confirmToy';
+say('Oh, meinst du die Gabby Gabby Puppe aus Toy Story?');
+return;
+}
+
+if(/gabby/i.test(t)&&/puppenhaus/i.test(t)){
+stage='confirmHouse';
+say('Meinst du Gabbys Puppenhaus mit den kleinen Katzen?');
+return;
+}
+
+if(/gabby/i.test(t)){
+stage='chooseGabby';
+say('Meinst du die Gabby Gabby Puppe aus Toy Story oder Gabbys Puppenhaus?');
+return;
+}
+
+askAI(t);
 }
 
 async function askAI(t){
@@ -389,14 +420,10 @@ status.textContent='Der Weihnachtsmann überlegt …';
 controller=new AbortController();
 
 try{
-const current=wishes[wishes.length-1];
-const previous=history.slice(0,-1).slice(-20);
-
 const prompt=
-'Letzte Antwort: '+t+
-'. Aktueller Wunsch: '+JSON.stringify(current)+
-'. Bereits gestellte Rückfragen: '+questions+
-'. Sprich wie ein herzlicher Weihnachtsmann. Stelle höchstens eine sinnvolle Rückfrage zum konkreten Spielzeug. Erfinde keine Produktdetails. Frage nicht nach persönlichen Daten. Keine Wiederholungen. Keine geschlechtsspezifischen Anreden. Keine Frage nach weiteren Wünschen. Wenn der Wunsch ausreichend beschrieben ist, antworte ausschließlich FERTIG.';
+'Aktueller Weihnachtswunsch: '+pending+
+'. Letzte Antwort: '+t+
+'. Stelle höchstens eine kurze sinnvolle Rückfrage zum Produkt. Erfinde keine Produktdetails. Frage nicht nach weiteren Wünschen. Wenn der Wunsch eindeutig ist, antworte ausschließlich FERTIG.';
 
 const r=await fetch(KI,{
 method:'POST',
@@ -404,7 +431,7 @@ headers:{'Content-Type':'application/json'},
 body:JSON.stringify({
 password,
 text:prompt,
-history:previous
+history:history.slice(-16)
 }),
 signal:controller.signal
 });
@@ -415,133 +442,108 @@ const data=await r.json();
 
 if(token!==generation||!active)return;
 
-const a=typeof data.reply==='string'
-?data.reply.trim().slice(0,400)
-:'';
+const a=typeof data.reply==='string'?data.reply.trim().slice(0,350):'';
 
-if(!a
-||/FERTIG|noch einen wunsch|weitere wünsche|noch etwas|mein kleiner freund|kleiner mann|vielleicht schön|wunderbar/i.test(a)
-||!a.includes('?')
-||a.split('?').length>2
-||previous.some(m=>m.role==='assistant'&&clean(m.content)===clean(a))){
-more();
+if(!a||/FERTIG|noch einen wunsch|weitere wünsche|noch etwas|mein kleiner freund|wunderbar/i.test(a)||!a.includes('?')||a.split('?').length>2||questions>=1){
+stage='confirmWish';
+say('Habe ich dich richtig verstanden? Du wünschst dir '+pending+'?');
 return;
 }
 
 questions++;
-mode='detail';
+stage='detail';
 say(a);
 
 }catch(e){
-if(token!==generation)return;
-more();
+if(token!==generation||!active)return;
+stage='confirmWish';
+say('Habe ich dich richtig verstanden? Du wünschst dir '+pending+'?');
 }
-}
-
-function newWish(t){
-const item=wishName(t);
-
-if(!item){
-mode='wish';
-say('Was wünschst du dir denn genau?');
-return;
-}
-
-if(wishes.some(w=>clean(w.item)===clean(item))){
-mode='more';
-say('Den Wunsch habe ich schon aufgeschrieben. Wünschst du dir noch etwas anderes?');
-return;
-}
-
-wishes.push({item,details:[]});
-questions=0;
-
-if(/gabby/i.test(item)&&!/puppenhaus|figur|spielset|story/i.test(item)){
-mode='gabby';
-questions=1;
-say('Oh, Gabby! Meinst du Gabbys Puppenhaus, eine Spielfigur oder etwas anderes von Gabby?');
-return;
-}
-
-mode='detail';
-askAI(item);
 }
 
 function reply(raw){
 if(!active||speaking)return;
 
-const t=normalize(raw).slice(0,300);
+let t=normalize(raw).slice(0,250);
 if(!t)return;
 
-$('answer').value='';
 $('heard').textContent='Verstanden: '+t;
 
 const x=clean(t);
 const no=negative(x);
 const yes=positive(x);
 
-history.push({role:'user',content:t});
-
-if(/^(tschüss|auf wiedersehen|gespräch beenden|fertig|das war s|das wars|keine weiteren wünsche|ich habe keine weiteren wünsche)$/.test(x)){
+if(/^(tschüss|auf wiedersehen|gespräch beenden)$/.test(x)){
 finish();
 return;
 }
 
-if(mode==='brav'){
-mode='cookies';
+if(stage==='name'){
+let n=t.replace(/^(ich heiße|mein name ist|ich bin)\s+/i,'').trim();
+n=n.replace(/[.!?,]/g,'');
+n=n.split(/\s+/)[0];
 
-if(no){
-say('Oh, oh, oh! Meine Wichtel machen auch manchmal Unsinn. Hast du denn schon Plätzchen gebacken?');
-}else if(yes){
-say('Das freut mich aber! Hast du schon Plätzchen gebacken?');
+if(/^[\p{L}-]{2,30}$/u.test(n)&&!no&&!yes&&!/^(hallo|hey|unbekannt)$/i.test(n)){
+childName=n;
+stage='brav';
+say('Ah, wie schön, dass du mich anrufst, '+childName+'! Na, warst du auch brav dieses Jahr?',false);
 }else{
-say('Bei meinen Wichteln ist auch immer etwas los. Hast du schon Plätzchen gebacken?');
+stage='brav';
+say('Wie schön, dass du mich anrufst! Na, warst du auch brav dieses Jahr?',false);
 }
 return;
 }
 
-if(mode==='cookies'){
-mode='wish';
-
+if(stage==='brav'){
 if(yes){
-say('Mmmh, die haben bestimmt lecker geduftet! Was wünschst du dir denn zu Weihnachten?');
+stage='cookies';
+say('Das freut mich aber! Hast du denn schon Plätzchen gebacken?');
 }else if(no){
-say('Vielleicht habt ihr ja noch Gelegenheit dazu. Was wünschst du dir denn zu Weihnachten?');
+stage='cookies';
+say('Ach, weißt du, meine Wichtel machen auch manchmal Unsinn. Hast du denn schon Plätzchen gebacken?');
 }else{
-say('Und was wünschst du dir denn zu Weihnachten?');
+say('Na, was meinst du? Ja oder nein?',false);
 }
 return;
 }
 
-if(mode==='more'){
-if(no){
+if(stage==='cookies'){
+if(yes){
+stage='wish';
+say('Mmmh, die haben bestimmt lecker geduftet! Und was wünschst du dir denn zu Weihnachten?');
+}else if(no){
+stage='wish';
+say('Na, vielleicht backt ihr ja noch welche. Und was wünschst du dir denn zu Weihnachten?');
+}else{
+say('Hast du schon Plätzchen gebacken?',false);
+}
+return;
+}
+
+if(stage==='more'){
+if(no||/^(fertig|das war.?s|keine weiteren wünsche)$/.test(x)){
 finish();
 return;
 }
 
-if(yes){
-mode='wish';
+if(yes&&x.split(' ').length<=3){
+stage='wish';
 say('Na, dann erzähl mir davon!');
 return;
 }
 
-if(uncertain(x)){
-say('Möchtest du noch etwas auf deinen Wunschzettel schreiben?');
-return;
-}
-
 newWish(t);
 return;
 }
 
-if(mode==='wish'){
+if(stage==='wish'){
 if(no){
 finish();
 return;
 }
 
-if(yes||uncertain(x)){
-say('Was wünschst du dir denn genau?');
+if(yes&&x.split(' ').length<=3){
+say('Was wünschst du dir denn?');
 return;
 }
 
@@ -549,79 +551,79 @@ newWish(t);
 return;
 }
 
-if(mode==='gabby'){
-const w=wishes[wishes.length-1];
-
-if(no||uncertain(x)){
-more();
+if(stage==='chooseGabby'){
+if(/toy\s*story|gabby\s+gabby|puppe\b/i.test(t)&&!/puppenhaus/i.test(t)){
+stage='confirmToy';
+say('Also die Gabby Gabby Puppe aus Toy Story?');
 return;
 }
 
-if(/puppenhaus/i.test(t)){
-w.item='Gabbys Puppenhaus';
-mode='accessory';
-questions++;
-say('Das ist aber ein schöner Wunsch von dir! Möchtest du dazu auch kleine Katzenfiguren haben?');
+if(/puppenhaus|katzenhaus/i.test(t)){
+stage='confirmHouse';
+say('Also Gabbys Puppenhaus?');
 return;
 }
 
-if(/figur/i.test(t)){
-w.item='Gabby Spielfiguren';
-more();
+if(no){
+stage='wish';
+say('Oh, dann sag mir bitte noch einmal, was du dir wünschst.');
 return;
 }
 
-if(yes||/^gabby$/i.test(t)){
-more();
+say('Welche meinst du genau? Die Puppe aus Toy Story oder das Puppenhaus?');
 return;
 }
 
-addDetail(t);
-more();
-return;
-}
-
-if(mode==='accessory'){
+if(stage==='confirmToy'){
 if(yes){
-addDetail('Katzenfiguren gewünscht');
-}else if(!no&&!uncertain(x)){
-addDetail(t);
-}
-more();
-return;
-}
-
-if(mode==='detail'){
-if(no||uncertain(x)){
-more();
-return;
-}
-
-if(/^(und ich wünsche mir|ich wünsche mir außerdem|außerdem wünsche ich mir|und noch ein)/i.test(t)){
+saveWish('Gabby Gabby Puppe – Toy Story 4');
+}else if(no){
+stage='wish';
+say('Oh, dann habe ich dich falsch verstanden. Was wünschst du dir genau?');
+}else{
 newWish(t);
+}
 return;
 }
 
-const w=wishes[wishes.length-1];
-
-if(!yes&&clean(t)!==clean(w.item)){
-addDetail(t);
-}
-
+if(stage==='confirmHouse'){
 if(yes){
-const last=history[history.length-2];
-
-if(last&&last.role==='assistant'&&/zubehör|figuren/i.test(last.content)){
-addDetail('Zubehör gewünscht – bitte prüfen');
+saveWish('Gabbys Puppenhaus');
+}else if(no){
+stage='wish';
+say('Oh, dann habe ich dich falsch verstanden. Was meinst du genau?');
+}else{
+newWish(t);
 }
-}
-
-if(questions>=2){
-more();
 return;
 }
 
-askAI(t);
+if(stage==='confirmWish'){
+if(yes){
+saveWish(pending);
+}else if(no){
+pending='';
+stage='wish';
+say('Oh, entschuldige. Sag mir deinen Wunsch bitte noch einmal.');
+}else{
+newWish(t);
+}
+return;
+}
+
+if(stage==='detail'){
+if(no||/^(egal|weiß ich nicht|keine ahnung)$/.test(x)){
+stage='confirmWish';
+say('Also '+pending+'? Habe ich das richtig verstanden?');
+return;
+}
+
+if(!yes){
+pending+=' – '+t;
+}
+
+stage='confirmWish';
+say('Habe ich dich richtig verstanden? Du wünschst dir '+pending+'?');
 }
 }
 
@@ -632,7 +634,6 @@ clearTimeout(autoTimer);
 
 const rec=new SR();
 recognition=rec;
-
 rec.lang='de-DE';
 rec.continuous=true;
 rec.interimResults=true;
@@ -642,16 +643,6 @@ let parts=[];
 let interim='';
 let confidence=1;
 let failed=false;
-
-function waitForSilence(){
-clearTimeout(silenceTimer);
-
-silenceTimer=setTimeout(()=>{
-if(recognition===rec){
-try{rec.stop()}catch(e){}
-}
-},2200);
-}
 
 rec.onresult=e=>{
 if(recognition!==rec)return;
@@ -666,7 +657,6 @@ const best=result[0];
 
 if(result.isFinal){
 parts.push(best.transcript);
-
 if(best.confidence>0){
 confidence=Math.min(confidence,best.confidence);
 }
@@ -676,14 +666,21 @@ interim+=best.transcript+' ';
 }
 
 $('heard').textContent='Ich höre: '+parts.join(' ')+' '+interim;
-waitForSilence();
+
+clearTimeout(silenceTimer);
+
+silenceTimer=setTimeout(()=>{
+if(recognition===rec){
+try{rec.stop()}catch(e){}
+}
+},1800);
 };
 
 rec.onerror=()=>{
 if(recognition!==rec)return;
 failed=true;
 $('auto').checked=false;
-status.textContent='Bitte erneut sprechen oder die Antwort eintippen.';
+status.textContent='Bitte erneut sprechen oder tippen.';
 };
 
 rec.onend=()=>{
@@ -691,7 +688,6 @@ if(recognition!==rec)return;
 
 clearTimeout(silenceTimer);
 clearTimeout(limitTimer);
-
 recognition=null;
 listening=false;
 controls();
@@ -706,37 +702,34 @@ status.textContent='Ich habe dich leider nicht verstanden. Bitte versuche es noc
 return;
 }
 
-const normalized=normalize(text);
-$('heard').textContent='Verstanden: '+normalized;
+$('heard').textContent='Verstanden: '+normalize(text);
 
-if(confidence<0.45){
-$('answer').value=normalized;
-$('auto').checked=false;
+if(confidence<.45&&!negative(clean(text))&&!positive(clean(text))){
 say('Oh, da habe ich dich nicht ganz verstanden. Kannst du mir das bitte noch einmal sagen?',false);
 return;
 }
 
-reply(normalized);
+reply(text);
 };
 
 try{
 rec.start();
 listening=true;
 controls();
-status.textContent='Ich höre dir zu. Lass dir ruhig Zeit …';
+status.textContent='Ich höre dir zu …';
 
 limitTimer=setTimeout(()=>{
 if(recognition===rec){
 try{rec.stop()}catch(e){}
 }
-},25000);
+},20000);
 
 }catch(e){
 recognition=null;
 listening=false;
 $('auto').checked=false;
 controls();
-status.textContent='Bitte das Mikrofon erneut starten.';
+status.textContent='Bitte Mikrofon erneut starten.';
 }
 }
 
@@ -759,25 +752,12 @@ scheduleListening();
 $('form').onsubmit=e=>{
 e.preventDefault();
 const t=$('answer').value;
+$('answer').value='';
 stopListening();
 reply(t);
 };
 
 $('end').onclick=finish;
-
-async function copyWishes(){
-try{
-await navigator.clipboard.writeText(
-wishes.map((w,i)=>
-(i+1)+'. '+w.item+
-(w.details.length?' – '+w.details.join(', '):'')
-).join('\n')
-);
-alert('Wunschzettel kopiert!');
-}catch(e){
-alert('Kopieren momentan nicht verfügbar.');
-}
-}
 
 function renderParents(){
 const cards=$('parentCards');
@@ -799,22 +779,18 @@ card.appendChild(title);
 
 const input=document.createElement('input');
 input.value=w.item;
-input.placeholder='Produkt oder Weihnachtswunsch';
+input.placeholder='Weihnachtswunsch';
 card.appendChild(input);
 
 const detail=document.createElement('input');
 detail.value=w.details.join(', ');
-detail.placeholder='Zubehör, Farbe oder weitere Angaben';
+detail.placeholder='Zubehör oder weitere Angaben';
 card.appendChild(detail);
 
 const save=document.createElement('button');
 save.textContent='Änderungen übernehmen';
 
 save.onclick=()=>{
-if(!input.value.trim()){
-alert('Bitte einen Wunsch eingeben.');
-return;
-}
 w.item=input.value.trim();
 w.details=detail.value.trim()?[detail.value.trim()]:[];
 renderParents();
@@ -839,7 +815,7 @@ card.appendChild(heading);
 const shops=[
 ['Amazon','https://www.amazon.de/s?k='],
 ['Smyths Toys','https://www.smythstoys.com/de/de-de/search/?text='],
-['Müller','https://www.google.com/search?q=site%3Amueller.de+'],
+['Müller','https://www.mueller.de/suche/?q='],
 ['OTTO','https://www.otto.de/suche/']
 ];
 
@@ -847,11 +823,6 @@ shops.forEach(([name,url])=>{
 const link=document.createElement('a');
 link.className='parentShop';
 link.textContent=name+' – Produkte suchen';
-
-if(name==='Müller'){
-link.textContent='Müller – über Google suchen';
-}
-
 link.href=url+encodeURIComponent(w.item);
 link.target='_blank';
 link.rel='noopener noreferrer';
@@ -859,17 +830,10 @@ link.rel='noopener noreferrer';
 link.onclick=e=>{
 if(!w.item.trim()){
 e.preventDefault();
-alert('Bitte zuerst den Wunsch speichern.');
 return;
 }
 
-if(input.value.trim()!==w.item||detail.value.trim()!==w.details.join(', ')){
-e.preventDefault();
-alert('Bitte zuerst die Änderungen übernehmen.');
-return;
-}
-
-if(!confirm('Geprüften Suchbegriff übertragen? '+w.item)){
+if(!confirm('Geprüften Suchbegriff an '+name+' übertragen? '+w.item)){
 e.preventDefault();
 }
 };
@@ -887,14 +851,14 @@ if(active||speaking||listening)return;
 if(!confirm('Dieser Bereich ist ausschließlich für Erwachsene bestimmt. Möchtest du fortfahren?'))return;
 
 renderParents();
-$('childArea').hidden=true;
+$('childView').hidden=true;
 $('parentArea').hidden=false;
 window.scrollTo(0,0);
 };
 
 $('parentBack').onclick=()=>{
 $('parentArea').hidden=true;
-$('childArea').hidden=false;
+$('childView').hidden=false;
 window.scrollTo(0,0);
 };
 
@@ -903,19 +867,30 @@ wishes.push({item:'',details:[]});
 renderParents();
 };
 
-$('parentCopy').onclick=copyWishes;
+$('parentCopy').onclick=async()=>{
+try{
+await navigator.clipboard.writeText(
+wishes.map((w,i)=>
+(i+1)+'. '+w.item+
+(w.details.length?' – '+w.details.join(', '):'')
+).join('\n')
+);
+alert('Wunschzettel kopiert!');
+}catch(e){
+alert('Kopieren momentan nicht verfügbar.');
+}
+};
 
 $('parentClear').onclick=()=>{
-if(!confirm('Möchtest du alle Weihnachtswünsche löschen?'))return;
+if(!confirm('Alle Weihnachtswünsche löschen?'))return;
 
 wishes=[];
 history=[];
+childName='';
+pending='';
 password='';
 $('heard').textContent='';
 $('answer').value='';
-$('pw').value='';
-$('auto').checked=false;
-status.textContent='Ruf den Weihnachtsmann an!';
 renderParents();
 };
 
