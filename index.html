@@ -1001,7 +1001,68 @@ document.querySelectorAll('small').forEach(el=>{
       'SantaWunsch – Version 1.6';
   }
 });
-controls();
+// SantaWunsch Version 1.7
+const previousRenderParents = renderParents;
+
+renderParents = function(){
+  previousRenderParents();
+
+  document.querySelectorAll('.parentWish').forEach((card,i)=>{
+    const wish = wishes[i];
+    if(!wish)return;
+
+    const info = document.createElement('p');
+    info.textContent = '🎁 Dein Weihnachtswunsch';
+    info.style.color = '#103d30';
+    info.style.fontWeight = 'bold';
+    card.prepend(info);
+
+    const note = document.createElement('small');
+    note.textContent =
+      'Preise und Verfügbarkeit bitte beim Händler prüfen.';
+
+    card.querySelectorAll('.parentShop').forEach(link=>{
+      if(link.textContent.includes('Müller')){
+        link.textContent = 'Müller – Produkte suchen';
+        link.href =
+          'https://www.google.com/search?q=' +
+          encodeURIComponent('site:mueller.de ' + wish.item);
+      }
+    });
+
+    const shopping = document.createElement('a');
+    shopping.className = 'parentShop';
+    shopping.textContent = '🔎 Preise bei Google Shopping vergleichen';
+    shopping.href =
+      'https://www.google.com/search?tbm=shop&q=' +
+      encodeURIComponent(wish.item);
+    shopping.target = '_blank';
+    shopping.rel = 'noopener noreferrer';
+    shopping.style.background = '#a82d35';
+
+    shopping.onclick = e=>{
+      if(!wish.item.trim()){
+        e.preventDefault();
+        return;
+      }
+
+      if(!confirm(
+        'Geprüften Suchbegriff übertragen? ' + wish.item
+      )){
+        e.preventDefault();
+      }
+    };
+
+    card.appendChild(shopping);
+    card.appendChild(note);
+  });
+};
+
+document.querySelectorAll('small').forEach(el=>{
+  if(el.textContent.includes('SantaWunsch – Version 1.6')){
+    el.textContent = 'SantaWunsch – Version 1.7';
+  }
+});controls();
 </script>
 </body>
 </html>
