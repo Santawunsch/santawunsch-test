@@ -1,16 +1,558 @@
-<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SantaWunsch</title><style>body{margin:0;background:#103d30;color:#fff8df;font:18px system-ui;text-align:center}main{max-width:680px;margin:auto;padding:20px}h1{color:#f5d17b}video{width:100%;border-radius:20px;background:#08291e}button,input{font:inherit;padding:12px;border-radius:12px;border:0;margin:6px;max-width:90%}button{background:#a82d35;color:white;cursor:pointer}button:disabled{opacity:.5}section{background:#ffffff12;border:1px solid #d5b66c;border-radius:18px;padding:15px;margin-top:18px}li{text-align:left;margin:12px 0}small{display:block;color:#e5d9bb}audio{max-width:100%}</style><main><h1>🎅 SantaWunsch</h1><p>Kleine Wünsche. Große Weihnachtsmagie.</p><video id="film" src="5801.mp4" playsinline preload="metadata"></video><p id="status" role="status">Ruf den Weihnachtsmann an!</p><section id="login"><small>Testzugang für Erwachsene</small><input id="pw" type="password" placeholder="Testpasswort" autocomplete="off"></section><button id="start">🔔 Weihnachtsmann anrufen</button><button id="mic" disabled>🎙️ Sprechen</button><button id="end" disabled>Gespräch beenden</button><audio id="player" controls hidden></audio><form id="form"><input id="answer" placeholder="Oder hier antworten" disabled autocomplete="off"><button id="send" disabled>Antworten</button></form><small>Digitaler Weihnachtsmann mit KI. Testversion nur für Erwachsene. Gesprächsinhalte werden an Cloudflare und Antworten an ElevenLabs übertragen. Die Spracherkennung kann Audio an den Browseranbieter übertragen. Bitte keine persönlichen Daten eingeben.</small><section><details><summary>🎁 Wunschzettel für Eltern</summary><p id="count">Noch keine Wünsche</p><ul id="list"></ul><button id="copy">Wunschzettel kopieren</button><button id="clear">Alles löschen</button><small>Vorläufige Wunschangaben, nur im aktuellen Seitenfenster gespeichert. Keine Geschenkversprechen.</small></details></section></main><script>
-const $=id=>document.getElementById(id),film=$('film'),status=$('status'),player=$('player');const API='https://noisy-forest-10a5santawunsch-stimme.santawish-office.workers.dev/',KI='https://santawunsch-ki.santawish-office.workers.dev/';let active=false,speaking=false,password='',wishes=[],history=[],stage=0,generation=0,controller=null,recognition=null,listening=false,mode='wish',questions=0,turn=0;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-function controls(on){$('answer').disabled=!on||speaking||listening;$('send').disabled=!on||speaking||listening;$('mic').disabled=!on||!SR||speaking||listening;$('end').disabled=!active;$('start').disabled=active||speaking;}
-function stopAudio(){generation++;if(controller)controller.abort();player.onended=null;player.onerror=null;player.pause();if(player.src.startsWith('blob:'))URL.revokeObjectURL(player.src);player.removeAttribute('src');player.load();player.hidden=true;speaking=false;}
-function bells(){try{const C=window.AudioContext||window.webkitAudioContext,c=new C();c.resume();[880,1174,1568,1046,1318].forEach((f,i)=>{let o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.14;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.045,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+.55);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.56)});setTimeout(()=>c.close(),1500)}catch(e){}}
-async function say(s){stopAudio();history.push({role:'assistant',content:s});const token=generation;speaking=true;controls(active);status.textContent=s+' (Stimme wird geladen...)';controller=new AbortController();try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password,text:s}),signal:controller.signal});if(!r.ok)throw new Error(r.status===403?'Falsches Testpasswort':'Sprachdienst nicht verfügbar: '+r.status);const blob=await r.blob();if(token!==generation)return;player.src=URL.createObjectURL(blob);player.hidden=false;status.textContent=s;player.onended=()=>{if(token===generation){speaking=false;player.hidden=true;controls(active);if(!active)password=''}};player.onerror=()=>{if(token===generation){speaking=false;status.textContent=s+' – Audio konnte nicht abgespielt werden.';controls(active)}};try{await player.play()}catch(e){if(token===generation)status.textContent=s+' – Bitte Play drücken.'}}catch(e){if(token!==generation)return;speaking=false;status.textContent=s+' – '+e.message;if(e.message==='Falsches Testpasswort'){active=false;password='';$('login').hidden=false;}controls(active)}}
-function draw(){$('list').replaceChildren(...wishes.map(w=>{let li=document.createElement('li');li.textContent=w.item;if(w.details.length){let ul=document.createElement('ul');w.details.forEach(d=>{let x=document.createElement('li');x.textContent=d;ul.appendChild(x)});li.appendChild(ul)}return li}));$('count').textContent=wishes.length===0?'Noch keine Wünsche':wishes.length+' Weihnachtswünsche';}
-$('start').onclick=()=>{password=$('pw').value;if(!password){status.textContent='Bitte zuerst das Testpasswort eingeben.';return}$('pw').value='';$('login').hidden=true;active=true;speaking=true;stage=0;mode='wish';questions=0;turn=0;history=[];wishes=[];draw();controls(false);bells();status.textContent='Der Weihnachtsmann ist am Apparat …';film.currentTime=0;film.play().catch(()=>{if(active)say('Ho, ho, ho! Na, wen haben wir denn da? Bist du schon in Weihnachtsstimmung?')})};film.onended=()=>{if(active)say('Na, bist du schon in Weihnachtsstimmung?')};
-function finish(){if(!active)return;active=false;stopAudio();film.pause();if(recognition)recognition.abort();listening=false;controls(false);const endings=['Das freut mich! '+(wishes.length?'Dann ist dein Wunschzettel fertig. ':'')+'Ich habe mich sehr über deinen Anruf gefreut. Ho, ho, ho! Ich wünsche dir und deiner Familie frohe Weihnachten und eine schöne Bescherung!','Wie schön, dass du mich angerufen hast! '+(wishes.length?'Deine Wünsche habe ich aufgeschrieben. ':'')+'Ho, ho, ho! Ich wünsche dir schon mal frohe Weihnachten!'];say(endings[Math.floor(Math.random()*endings.length)]);history=[];$('login').hidden=false;}
-function more(){mode='more';const lines=['Das ist aber ein schöner Wunsch von dir! Hast du noch einen Wunsch?','Damit hättest du bestimmt viel Spaß! Wünschst du dir noch etwas?','Na, dann schreibe ich das auf deinen Wunschzettel. Hast du noch einen Wunsch?','Das habe ich mir notiert. Gibt es noch etwas, das du dir wünschst?'];say(lines[turn++%lines.length]);}
-function addDetail(t){const w=wishes[wishes.length-1];if(w&&!w.details.includes(t)){w.details.push(t);draw()}}
-async function askAI(t){stopAudio();const token=generation;speaking=true;controls(active);status.textContent='Der Weihnachtsmann überlegt …';controller=new AbortController();try{const previous=history.slice(0,-1).slice(-20);const current=wishes[wishes.length-1];const prompt='Letzte Antwort: '+t+'. Aktueller Wunsch: '+JSON.stringify(current)+'. Bereits gestellte Rückfragen: '+questions+'. Stelle genau eine kurze, sinnvolle Rückfrage zum aktuellen Wunsch, ohne nach weiteren Wünschen zu fragen. Keine Wiederholung, keine geschlechtsspezifische Anrede. Falls keine sinnvolle Rückfrage nötig ist, antworte ausschließlich FERTIG.';const r=await fetch(KI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password,text:prompt,history:previous}),signal:controller.signal});if(!r.ok)throw new Error('KI-Fehler '+r.status);const data=await r.json();if(token!==generation||!active)return;let a=typeof data.reply==='string'?data.reply.trim().slice(0,400):'';if(!a||/FERTIG|noch einen wunsch|weitere wünsche|noch etwas|mein kleiner freund|kleiner mann|vielleicht schön|na wunderbar/i.test(a)||!a.includes('?')||previous.some(m=>m.role==='assistant'&&m.content.toLowerCase()===a.toLowerCase())){more();return}questions++;mode='detail';say(a)}catch(e){if(token!==generation)return;more()}}
-function newWish(t){wishes.push({item:t,details:[]});draw();questions=0;mode='detail';if(/gabby/i.test(t)&&!/puppenhaus|figur/i.test(t)){questions=1;say('Oh, wie schön! Meinst du Gabbys Puppenhaus oder eine Spielfigur?');return}askAI(t)}
-function reply(raw){if(!active||speaking)return;let t=raw.trim().slice(0,180);if(!t)return;let x=t.toLowerCase().replace(/[.!?,]+$/,'').trim();let no=/^(nein|nö|nee|nein danke|lieber nicht|nicht wirklich|nein habe ich nicht)$/.test(x);let yes=/^(ja|ja bitte|klar|gerne|natürlich|ja habe ich)$/.test(x);history.push({role:'user',content:t});if(/^(tschüss|auf wiedersehen|gespräch beenden|fertig|das war.?s|keine weiteren wünsche|nichts mehr|ich wünsche mir nichts mehr|nein danke ich habe keine wünsche mehr)$/.test(x)){finish();return}if(stage===0){stage=1;say(no?'Ach, die Weihnachtsstimmung kommt bestimmt noch! Na, warst du auch brav dieses Jahr?':'Ho, ho, ho! Das freut mich! Na, warst du auch brav dieses Jahr?');return}if(stage===1){stage=2;say(no?'Oh, oh, oh! Meine Wichtel machen auch manchmal Unsinn. Jeder kann es morgen besser machen. Hast du schon Plätzchen gebacken?':yes?'Das freut mich aber! Hast du denn schon Plätzchen gebacken?':'Auch meine Wichtel haben manchmal einen turbulenten Tag. Hast du schon Plätzchen gebacken?');return}if(stage===2){stage=3;say(no?'Vielleicht habt ihr ja noch Gelegenheit dazu. Was wünschst du dir denn zu Weihnachten?':yes?'Mmmh, die haben bestimmt lecker geduftet! Was wünschst du dir denn zu Weihnachten?':'Na, die Weihnachtszeit ist doch etwas Schönes! Was wünschst du dir denn?');return}if(mode==='more'){if(no||/^(keine|keinen|nichts|nein das war.?s)$/.test(x)){finish();return}if(yes){mode='wish';say('Na, dann erzähl mir davon!');return}newWish(t);return}if(mode==='wish'){if(no||x==='nichts'){finish();return}if(yes){say('Was wünschst du dir denn?');return}newWish(t);return}if(mode==='detail'){if(no||/^(egal|weiß ich nicht|weiss ich nicht|keine ahnung)$/.test(x)){more();return}if(!yes)addDetail(t);else{const last=history[history.length-2];if(last&&last.role==='assistant'&&/zubehör|katzenfiguren|spielfiguren/i.test(last.content))addDetail('Zubehör oder Figuren gewünscht – bitte prüfen')}if(questions>=2){more();return}if(/gabby/i.test(wishes[wishes.length-1].item)&&/puppenhaus/i.test(t)){questions++;say('Das ist aber ein schöner Wunsch von dir! Möchtest du dazu auch kleine Katzenfiguren haben?');return}askAI(t)}}
-$('form').onsubmit=e=>{e.preventDefault();let t=$('answer').value;$('answer').value='';reply(t)};$('mic').onclick=()=>{if(!SR||speaking||!active||listening)return;recognition=new SR();recognition.lang='de-DE';recognition.interimResults=false;recognition.maxAlternatives=1;recognition.onresult=e=>{const t=e.results[0][0].transcript;status.textContent='Verstanden: '+t;reply(t)};recognition.onerror=()=>{if(active&&!speaking)status.textContent='Das Mikrofon hat nicht funktioniert. Du kannst auch tippen.'};recognition.onend=()=>{listening=false;controls(active)};try{recognition.start();listening=true;controls(active);status.textContent='Ich höre dir zu …'}catch(e){listening=false;controls(active)}};$('end').onclick=finish;$('clear').onclick=()=>{active=false;stopAudio();film.pause();if(recognition)recognition.abort();listening=false;wishes=[];history=[];password='';$('pw').value='';$('login').hidden=false;$('answer').value='';draw();controls(false);status.textContent='Ruf den Weihnachtsmann an!'};$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(wishes.map((w,i)=>(i+1)+'. '+w.item+(w.details.length?' – '+w.details.join(', '):'')).join('\n'));$('copy').textContent='Kopiert!'}catch(e){$('copy').textContent='Kopieren nicht verfügbar'}};
-</script></html>
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SantaWunsch</title>
+<style>
+body{margin:0;background:#103d30;color:#fff8df;font:18px system-ui;text-align:center}
+main{max-width:680px;margin:auto;padding:20px}
+h1{color:#f5d17b}
+video{width:100%;border-radius:20px;background:#08291e}
+button,input{font:inherit;padding:12px;border-radius:12px;border:0;margin:6px;max-width:90%}
+button{background:#a82d35;color:white;cursor:pointer}
+button:disabled{opacity:.5}
+section{background:#ffffff12;border:1px solid #d5b66c;border-radius:18px;padding:15px;margin-top:18px}
+li{text-align:left;margin:12px 0}
+small{display:block;color:#e5d9bb}
+audio{max-width:100%}
+#heard{color:#f5d17b;font-size:15px;min-height:22px}
+label{display:block;font-size:15px;margin:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>🎅 SantaWunsch</h1>
+<p>Kleine Wünsche. Große Weihnachtsmagie.</p>
+<video id="film" src="5801.mp4" playsinline preload="metadata"></video>
+<p id="status" role="status">Ruf den Weihnachtsmann an!</p>
+<p id="heard"></p>
+<section id="login">
+<small>Testzugang für Erwachsene</small>
+<input id="pw" type="password" placeholder="Testpasswort" autocomplete="off">
+</section>
+<button id="start">🔔 Weihnachtsmann anrufen</button>
+<button id="mic" disabled>🎙️ Sprechen</button>
+<button id="end" disabled>Gespräch beenden</button>
+<label><input id="auto" type="checkbox"> Automatisch wieder zuhören</label>
+<audio id="player" controls hidden></audio>
+<form id="form">
+<input id="answer" placeholder="Oder hier antworten" disabled autocomplete="off">
+<button id="send" disabled>Antworten</button>
+</form>
+<small>Digitaler Weihnachtsmann mit KI. Testversion nur für Erwachsene. Gesprächsinhalte werden an Cloudflare und Antworten an ElevenLabs übertragen. Die Spracherkennung kann Audio an den Browseranbieter übertragen. Bitte keine persönlichen Daten eingeben.</small>
+<section>
+<details>
+<summary>🎁 Wunschzettel für Eltern</summary>
+<p id="count">Noch keine Wünsche</p>
+<ul id="list"></ul>
+<button id="copy">Wunschzettel kopieren</button>
+<button id="clear">Alles löschen</button>
+<small>Vorläufige Wunschangaben, nur im aktuellen Seitenfenster gespeichert. Keine Geschenkversprechen.</small>
+</details>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const film=$('film'),status=$('status'),player=$('player');
+const API='https://noisy-forest-10a5santawunsch-stimme.santawish-office.workers.dev/';
+const KI='https://santawunsch-ki.santawish-office.workers.dev/';
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let active=false,speaking=false,listening=false,password='';
+let wishes=[],history=[],stage=0,mode='wish',questions=0,turn=0;
+let generation=0,controller=null,recognition=null;
+let autoTimer=null,silenceTimer=null,limitTimer=null;
+
+function controls(){
+$('answer').disabled=!active||speaking||listening;
+$('send').disabled=!active||speaking||listening;
+$('mic').disabled=!active||!SR||speaking;
+$('mic').textContent=listening?'⏹️ Fertig gesprochen':'🎙️ Sprechen';
+$('end').disabled=!active;
+$('start').disabled=active||speaking;
+}
+
+function stopListening(){
+clearTimeout(autoTimer);
+clearTimeout(silenceTimer);
+clearTimeout(limitTimer);
+const old=recognition;
+recognition=null;
+listening=false;
+if(old){try{old.abort()}catch(e){}}
+controls();
+}
+
+function stopAudio(){
+generation++;
+clearTimeout(autoTimer);
+if(controller)controller.abort();
+player.onended=null;
+player.onerror=null;
+player.pause();
+if(player.src.startsWith('blob:'))URL.revokeObjectURL(player.src);
+player.removeAttribute('src');
+player.load();
+player.hidden=true;
+speaking=false;
+}
+
+function bells(){
+try{
+const C=window.AudioContext||window.webkitAudioContext,c=new C();
+c.resume();
+[880,1174,1568,1046,1318].forEach((f,i)=>{
+let o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.14;
+o.type='sine';
+o.frequency.value=f;
+g.gain.setValueAtTime(.0001,t);
+g.gain.exponentialRampToValueAtTime(.045,t+.015);
+g.gain.exponentialRampToValueAtTime(.0001,t+.55);
+o.connect(g);g.connect(c.destination);
+o.start(t);o.stop(t+.56);
+});
+setTimeout(()=>c.close(),1500);
+}catch(e){}
+}
+
+function scheduleListening(){
+clearTimeout(autoTimer);
+if(active&&$('auto').checked&&SR){
+autoTimer=setTimeout(()=>{
+if(active&&!speaking&&!listening&&$('auto').checked)startListening();
+},850);
+}
+}
+
+function voiceText(s){
+return s.replace(/ho[\s,!.…]+ho[\s,!.…]+ho[!.…]*/gi,'Hooo ... hooo ... hooo! ...')
+.replace(/oh[\s,!.…]+oh[\s,!.…]+oh[!.…]*/gi,'Oh ... oh ... oh!')
+.replace(/frohe Weihnachten/gi,'... frohe Weihnachten');
+}
+
+async function say(s,remember=true){
+stopListening();
+stopAudio();
+if(remember)history.push({role:'assistant',content:s});
+const token=generation;
+speaking=true;
+controls();
+status.textContent=s+' (Stimme wird geladen...)';
+controller=new AbortController();
+try{
+const r=await fetch(API,{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({password,text:voiceText(s)}),
+signal:controller.signal
+});
+if(!r.ok)throw new Error(r.status===403?'Falsches Testpasswort':'Sprachdienst nicht verfügbar: '+r.status);
+const blob=await r.blob();
+if(token!==generation)return;
+player.src=URL.createObjectURL(blob);
+player.hidden=false;
+player.playbackRate=0.90;
+player.defaultPlaybackRate=0.90;
+player.preservesPitch=true;
+status.textContent=s;
+player.onended=()=>{
+if(token!==generation)return;
+speaking=false;
+player.hidden=true;
+controls();
+if(!active){password='';history=[]}
+else scheduleListening();
+};
+player.onerror=()=>{
+if(token!==generation)return;
+speaking=false;
+status.textContent=s+' – Audio konnte nicht abgespielt werden.';
+controls();
+};
+try{await player.play()}
+catch(e){if(token===generation)status.textContent=s+' – Bitte Play drücken.'}
+}catch(e){
+if(token!==generation)return;
+speaking=false;
+status.textContent=s+' – '+e.message;
+if(e.message==='Falsches Testpasswort'){
+active=false;password='';$('login').hidden=false;
+}
+if(!active)password='';
+controls();
+}
+}
+
+function normalize(t){
+return t.trim()
+.replace(/\b(gabi|gabbi|gaby|gabby|gabbi gabbi)\b/gi,'Gabby')
+.replace(/\bGabby(?:[\s,]+Gabby)+\b/gi,'Gabby')
+.replace(/\bnein(?:[\s,]+nein)+\b/gi,'Nein')
+.replace(/\bja(?:[\s,]+ja)+\b/gi,'Ja')
+.replace(/\s+/g,' ')
+.trim();
+}
+
+function negative(x){
+return /^(nein|nö|nee|nope|lieber nicht|nicht wirklich|nein danke)$/.test(x)
+||/^(nein|nö|nee)[,\s]+(danke|möchte ich nicht|will ich nicht|brauch ich nicht|brauche ich nicht|habe ich nicht|hab ich nicht|das war.?s|keine|keinen|nichts|nicht|ich möchte nicht|ich will nicht|ich habe keine|ich hab keine)(?:\b|$)/.test(x);
+}
+
+function positive(x){
+return /^(ja|ja bitte|klar|gerne|natürlich|ja habe ich|ja hab ich|ja möchte ich|ja will ich)$/.test(x);
+}
+
+function draw(){
+$('list').replaceChildren(...wishes.map(w=>{
+let li=document.createElement('li');
+li.textContent=w.item;
+if(w.details.length){
+let ul=document.createElement('ul');
+w.details.forEach(d=>{
+let x=document.createElement('li');
+x.textContent=d;
+ul.appendChild(x);
+});
+li.appendChild(ul);
+}
+return li;
+}));
+$('count').textContent=wishes.length===0?'Noch keine Wünsche':wishes.length+' Weihnachtswünsche';
+}
+
+$('start').onclick=()=>{
+password=$('pw').value;
+if(!password){status.textContent='Bitte zuerst das Testpasswort eingeben.';return}
+$('pw').value='';
+$('login').hidden=true;
+active=true;
+speaking=true;
+stage=0;mode='wish';questions=0;turn=0;
+history=[];wishes=[];
+$('heard').textContent='';
+draw();controls();bells();
+status.textContent='Der Weihnachtsmann ist am Apparat …';
+film.currentTime=0;
+const token=generation;
+film.play().catch(()=>{
+if(active&&token===generation)
+say('Ho, ho, ho! Na, wen haben wir denn da? Bist du schon in Weihnachtsstimmung?');
+});
+};
+
+film.onended=()=>{
+if(active)say('Na, bist du schon in Weihnachtsstimmung?');
+};
+
+function finish(){
+if(!active)return;
+active=false;
+stopListening();
+stopAudio();
+film.pause();
+$('login').hidden=false;
+controls();
+say('Das freut mich! '+(wishes.length?'Dann ist dein Wunschzettel fertig. ':'')+'Ich habe mich sehr über deinen Anruf gefreut. Ho, ho, ho! Ich wünsche dir und deiner Familie frohe Weihnachten und eine schöne Bescherung!',false);
+history=[];
+}
+
+function more(){
+mode='more';
+const lines=[
+'Das ist aber ein schöner Wunsch von dir! Hast du noch einen Wunsch?',
+'Damit hättest du bestimmt viel Spaß! Wünschst du dir noch etwas?',
+'Na, dann schreibe ich das auf deinen Wunschzettel. Hast du noch einen Wunsch?',
+'Das habe ich mir notiert. Gibt es noch etwas, das du dir wünschst?'
+];
+say(lines[turn++%lines.length]);
+}
+
+function addDetail(t){
+const w=wishes[wishes.length-1];
+if(w&&!w.details.includes(t)){
+w.details.push(t);draw();
+}
+}
+
+async function askAI(t){
+stopListening();
+stopAudio();
+const token=generation;
+speaking=true;
+controls();
+status.textContent='Der Weihnachtsmann überlegt …';
+controller=new AbortController();
+try{
+const previous=history.slice(0,-1).slice(-20);
+const current=wishes[wishes.length-1];
+const prompt='Letzte Antwort: '+t+
+'. Aktueller Wunsch: '+JSON.stringify(current)+
+'. Bereits gestellte Rückfragen: '+questions+
+'. Höre genau zu. Stelle genau eine kurze, sinnvolle Rückfrage zum aktuellen Wunsch. Keine Wiederholung. Keine geschlechtsspezifische Anrede. Erfinde keine Informationen. Falls keine sinnvolle Rückfrage nötig ist, antworte ausschließlich FERTIG.';
+const r=await fetch(KI,{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({password,text:prompt,history:previous}),
+signal:controller.signal
+});
+if(!r.ok)throw new Error('KI-Fehler');
+const data=await r.json();
+if(token!==generation||!active)return;
+let a=typeof data.reply==='string'?data.reply.trim().slice(0,400):'';
+if(!a||/FERTIG|noch einen wunsch|weitere wünsche|noch etwas|mein kleiner freund|kleiner mann|vielleicht schön|wunderbar/i.test(a)||!a.includes('?')||a.split('?').length>2||previous.some(m=>m.role==='assistant'&&m.content.toLowerCase()===a.toLowerCase())){
+more();return;
+}
+questions++;
+mode='detail';
+say(a);
+}catch(e){
+if(token!==generation)return;
+more();
+}
+}
+
+function newWish(t){
+wishes.push({item:t,details:[]});
+draw();
+questions=0;
+mode='detail';
+if(/gabby/i.test(t)&&!/puppenhaus|figur/i.test(t)){
+questions=1;
+say('Oh, wie schön! Meinst du Gabbys Puppenhaus oder eine Spielfigur?');
+return;
+}
+askAI(t);
+}
+
+function reply(raw){
+if(!active||speaking)return;
+let t=normalize(raw).slice(0,300);
+if(!t)return;
+$('heard').textContent='Verstanden: '+t;
+let x=t.toLowerCase().replace(/[.!?,]+$/,'').trim();
+let no=negative(x),yes=positive(x);
+history.push({role:'user',content:t});
+
+if(/^(tschüss|auf wiedersehen|gespräch beenden|fertig|das war.?s|keine weiteren wünsche|nichts mehr|ich wünsche mir nichts mehr)$/.test(x)){
+finish();return;
+}
+
+if(stage===0){
+stage=1;
+say(no?'Ach, die Weihnachtsstimmung kommt bestimmt noch! Na, warst du auch brav dieses Jahr?':'Das freut mich aber! Na, warst du auch brav dieses Jahr?');
+return;
+}
+
+if(stage===1){
+stage=2;
+say(no?'Oh, oh, oh! Meine Wichtel machen auch manchmal Unsinn. Hast du denn schon Plätzchen gebacken?':yes?'Das freut mich aber! Hast du schon Plätzchen gebacken?':'Na, meine Wichtel erleben auch jeden Tag etwas Neues. Hast du schon Plätzchen gebacken?');
+return;
+}
+
+if(stage===2){
+stage=3;
+say(no?'Vielleicht habt ihr ja noch Gelegenheit dazu. Was wünschst du dir denn zu Weihnachten?':yes?'Mmmh, die haben bestimmt lecker geduftet! Was wünschst du dir denn zu Weihnachten?':'Und was wünschst du dir denn zu Weihnachten?');
+return;
+}
+
+if(mode==='more'){
+if(no||/^(keine|keinen|nichts)$/.test(x)){
+finish();return;
+}
+if(yes){
+mode='wish';
+say('Na, dann erzähl mir davon!');
+return;
+}
+newWish(t);return;
+}
+
+if(mode==='wish'){
+if(no||x==='nichts'){finish();return}
+if(yes){say('Was wünschst du dir denn?');return}
+newWish(t);return;
+}
+
+if(mode==='detail'){
+if(no||/^(egal|weiß ich nicht|weiss ich nicht|keine ahnung)$/.test(x)){
+more();return;
+}
+
+if(/^(und ich wünsche mir|ich wünsche mir außerdem|außerdem wünsche ich mir|und noch ein)/i.test(t)){
+newWish(t);return;
+}
+
+const w=wishes[wishes.length-1];
+
+if(!yes&&t.toLowerCase()!==w.item.toLowerCase())addDetail(t);
+
+if(yes){
+const last=history[history.length-2];
+if(last&&last.role==='assistant'&&/zubehör|katzenfiguren|spielfiguren/i.test(last.content)){
+addDetail('Zubehör oder Figuren gewünscht – bitte prüfen');
+}
+}
+
+if(questions>=2){more();return}
+
+if(/gabby/i.test(w.item)&&/puppenhaus/i.test(t)){
+questions++;
+say('Das ist aber ein schöner Wunsch von dir! Möchtest du dazu auch kleine Katzenfiguren haben?');
+return;
+}
+
+askAI(t);
+}
+}
+
+function startListening(){
+if(!SR||!active||speaking||listening)return;
+clearTimeout(autoTimer);
+const rec=new SR();
+recognition=rec;
+rec.lang='de-DE';
+rec.continuous=true;
+rec.interimResults=true;
+rec.maxAlternatives=3;
+
+let parts=[];
+let interim='';
+let confidence=1;
+let failed=false;
+
+function waitForSilence(){
+clearTimeout(silenceTimer);
+silenceTimer=setTimeout(()=>{
+if(recognition===rec){
+try{rec.stop()}catch(e){}
+}
+},1800);
+}
+
+rec.onresult=e=>{
+if(recognition!==rec)return;
+parts=[];
+interim='';
+confidence=1;
+
+for(let i=0;i<e.results.length;i++){
+const result=e.results[i];
+const best=result[0];
+if(result.isFinal){
+parts.push(best.transcript);
+if(best.confidence>0)confidence=Math.min(confidence,best.confidence);
+}else{
+interim+=best.transcript+' ';
+}
+}
+
+$('heard').textContent='Ich höre: '+parts.join(' ')+' '+interim;
+waitForSilence();
+};
+
+rec.onerror=e=>{
+if(recognition!==rec)return;
+failed=true;
+$('auto').checked=false;
+status.textContent='Das Mikrofon hat nicht richtig funktioniert. Bitte erneut sprechen oder tippen.';
+};
+
+rec.onend=()=>{
+if(recognition!==rec)return;
+clearTimeout(silenceTimer);
+clearTimeout(limitTimer);
+recognition=null;
+listening=false;
+controls();
+if(!active||speaking||failed)return;
+
+let text=parts.join(' ').trim();
+
+if(!text){
+$('auto').checked=false;
+status.textContent='Ich habe dich leider nicht verstanden. Bitte versuche es noch einmal.';
+return;
+}
+
+$('heard').textContent='Verstanden: '+normalize(text);
+
+if(confidence<0.45){
+$('answer').value=normalize(text);
+$('auto').checked=false;
+say('Oh, da habe ich dich nicht ganz verstanden. Kannst du mir das bitte noch einmal sagen?',false);
+return;
+}
+
+reply(text);
+};
+
+try{
+rec.start();
+listening=true;
+controls();
+status.textContent='Ich höre dir zu. Lass dir ruhig Zeit …';
+limitTimer=setTimeout(()=>{
+if(recognition===rec){
+try{rec.stop()}catch(e){}
+}
+},20000);
+}catch(e){
+recognition=null;
+listening=false;
+$('auto').checked=false;
+controls();
+status.textContent='Bitte das Mikrofon erneut starten.';
+}
+}
+
+$('mic').onclick=()=>{
+if(listening&&recognition){
+try{recognition.stop()}catch(e){}
+}else startListening();
+};
+
+$('auto').onchange=()=>{
+if(!$('auto').checked){
+clearTimeout(autoTimer);
+if(listening)stopListening();
+}else scheduleListening();
+};
+
+$('form').onsubmit=e=>{
+e.preventDefault();
+let t=$('answer').value;
+$('answer').value='';
+stopListening();
+reply(t);
+};
+
+$('end').onclick=finish;
+
+$('clear').onclick=()=>{
+active=false;
+stopListening();
+stopAudio();
+film.pause();
+wishes=[];history=[];password='';
+$('pw').value='';
+$('login').hidden=false;
+$('answer').value='';
+$('heard').textContent='';
+$('auto').checked=false;
+draw();controls();
+status.textContent='Ruf den Weihnachtsmann an!';
+};
+
+$('copy').onclick=async()=>{
+try{
+await navigator.clipboard.writeText(wishes.map((w,i)=>(i+1)+'. '+w.item+(w.details.length?' – '+w.details.join(', '):'')).join('\n'));
+$('copy').textContent='Kopiert!';
+}catch(e){
+$('copy').textContent='Kopieren nicht verfügbar';
+}
+};
+
+controls();
+</script>
+</body>
+</html>
