@@ -878,48 +878,7 @@ card.appendChild(link);
 });
 
 cards.appendChild(card);
-});
-}
 
-open.onclick=()=>{
-if(active||speaking||listening){
-alert('Bitte zuerst das Weihnachtsmanngespräch beenden.');
-return;
-}
-if(!confirm('Dieser Bereich ist ausschließlich für Erwachsene bestimmt. Möchtest du fortfahren?'))return;
-renderParents();
-childView.hidden=true;
-area.hidden=false;
-window.scrollTo(0,0);
-};
-
-document.getElementById('parentBack').onclick=()=>{
-area.hidden=true;
-childView.hidden=false;
-window.scrollTo(0,0);
-};
-
-document.getElementById('parentAdd').onclick=()=>{
-wishes.push({item:'',details:[]});
-draw();
-renderParents();
-};
-
-document.getElementById('parentCopy').onclick=async()=>{
-try{
-await navigator.clipboard.writeText(
-wishes.map((w,i)=>
-(i+1)+'. '+w.item+
-(w.details.length?' – '+w.details.join(', '):'')
-).join('\n')
-);
-alert('Wunschzettel kopiert!');
-}catch(e){
-alert('Kopieren momentan nicht verfügbar.');
-}
-};
-})();
-</script>
 
 </body>
 </html>
