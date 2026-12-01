@@ -554,5 +554,372 @@ $('copy').textContent='Kopieren nicht verfügbar';
 
 controls();
 </script>
+  <style>
+#parentArea{
+max-width:640px;
+margin:20px auto;
+padding:20px;
+box-sizing:border-box;
+background:#fff8e7;
+color:#173e30;
+border:2px solid #d5b66c;
+border-radius:20px;
+}
+#parentArea h2{color:#a82d35}
+#parentArea small{color:#526457}
+#parentArea input{
+box-sizing:border-box;
+width:100%;
+border:1px solid #c9b57d;
+}
+.parentWish{
+background:white;
+border:1px solid #d5b66c;
+border-radius:15px;
+padding:15px;
+margin:15px 0;
+}
+.parentShop{
+display:block;
+background:#103d30;
+color:white;
+padding:12px;
+margin:8px 0;
+border-radius:10px;
+text-decoration:none;
+}
+#parentArea button{font-size:15px}
+#parentArea [hidden]{display:none!important}
+</style>
+
+<section id="parentArea" hidden>
+<h2>🎁 SantaWunsch Elternbereich</h2>
+<p>Kleine Wünsche. Große Weihnachtsmagie.</p>
+<small>Hier können Erwachsene die erkannten Weihnachtswünsche prüfen, bearbeiten und nach passenden Produkten suchen.</small>
+
+<div id="parentCards"></div>
+
+<button id="parentAdd">＋ Wunsch hinzufügen</button>
+<button id="parentCopy">Wunschzettel kopieren</button>
+<button id="parentBack">Zurück zum Weihnachtsmann</button>
+
+<p><small>Testversion: Noch keine Live-Preise, Produktbilder oder Affiliate-Links. Die Händlerlinks öffnen eine Produktsuche. Bitte vor dem Öffnen alle Wunschangaben prüfen und persönliche Daten entfernen.</small></p>
+</section>
+
+<script>
+(function(){
+const area=document.getElementById('parentArea');
+const cards=document.getElementById('parentCards');
+const childView=document.querySelector('main');
+const oldSection=document.getElementById('list').closest('section');
+
+const open=document.createElement('button');
+open.textContent='🔒 Zum Elternbereich';
+oldSection.before(open);
+oldSection.hidden=true;
+
+function renderParents(){
+cards.replaceChildren();
+
+if(!wishes.length){
+const p=document.createElement('p');
+p.textContent='Noch keine Weihnachtswünsche vorhanden.';
+cards.appendChild(p);
+}
+
+wishes.forEach((w,i)=>{
+const card=document.createElement('div');
+card.className='parentWish';
+
+const title=document.createElement('h3');
+title.textContent='🎁 Wunsch '+(i+1);
+card.appendChild(title);
+
+const input=document.createElement('input');
+input.value=w.item;
+input.placeholder='Produkt oder Weihnachtswunsch';
+card.appendChild(input);
+
+const detail=document.createElement('input');
+detail.value=w.details.join(', ');
+detail.placeholder='Zubehör, Farbe oder weitere Angaben';
+card.appendChild(detail);
+
+const save=document.createElement('button');
+save.textContent='Änderungen übernehmen';
+save.onclick=()=>{
+w.item=input.value.trim();
+w.details=detail.value.trim()?[detail.value.trim()]:[];
+draw();
+renderParents();
+};
+card.appendChild(save);
+
+const remove=document.createElement('button');
+remove.textContent='Wunsch entfernen';
+remove.onclick=()=>{
+wishes.splice(i,1);
+draw();
+renderParents();
+};
+card.appendChild(remove);
+
+const heading=document.createElement('h4');
+heading.textContent='Bei Händlern suchen';
+card.appendChild(heading);
+
+const shops=[
+['Amazon','https://www.amazon.de/s?k='],
+['Smyths Toys','https://www.smythstoys.com/de/de-de/search/?text='],
+['Müller','https://www.mueller.de/suche/?q='],
+['OTTO','https://www.otto.de/suche/']
+];
+
+shops.forEach(([name,url])=>{
+const link=document.createElement('a');
+link.className='parentShop';
+link.textContent=name+' – Produkte suchen';
+link.href=url+encodeURIComponent(w.item);
+link.target='_blank';
+link.rel='noopener noreferrer';
+link.onclick=e=>{
+if(!w.item.trim()){
+e.preventDefault();
+return;
+}
+if(!confirm('Geprüften Suchbegriff an '+name+' übertragen? '+w.item)){
+e.preventDefault();
+}
+};
+card.appendChild(link);
+});
+
+cards.appendChild(card);
+});
+}
+
+open.onclick=()=>{
+if(active||speaking||listening){
+alert('Bitte zuerst das Weihnachtsmanngespräch beenden.');
+return;
+}
+if(!confirm('Dieser Bereich ist ausschließlich für Erwachsene bestimmt. Möchtest du fortfahren?'))return;
+renderParents();
+childView.hidden=true;
+area.hidden=false;
+window.scrollTo(0,0);
+};
+
+document.getElementById('parentBack').onclick=()=>{
+area.hidden=true;
+childView.hidden=false;
+window.scrollTo(0,0);
+};
+
+document.getElementById('parentAdd').onclick=()=>{
+wishes.push({item:'',details:[]});
+draw();
+renderParents();
+};
+
+document.getElementById('parentCopy').onclick=async()=>{
+try{
+await navigator.clipboard.writeText(
+wishes.map((w,i)=>
+(i+1)+'. '+w.item+
+(w.details.length?' – '+w.details.join(', '):'')
+).join('\n')
+);
+alert('Wunschzettel kopiert!');
+}catch(e){
+alert('Kopieren momentan nicht verfügbar.');
+}
+};
+})();
+</script>
+<style>
+#parentArea{
+max-width:640px;
+margin:20px auto;
+padding:20px;
+box-sizing:border-box;
+background:#fff8e7;
+color:#173e30;
+border:2px solid #d5b66c;
+border-radius:20px;
+}
+#parentArea h2{color:#a82d35}
+#parentArea small{color:#526457}
+#parentArea input{
+box-sizing:border-box;
+width:100%;
+border:1px solid #c9b57d;
+}
+.parentWish{
+background:white;
+border:1px solid #d5b66c;
+border-radius:15px;
+padding:15px;
+margin:15px 0;
+}
+.parentShop{
+display:block;
+background:#103d30;
+color:white;
+padding:12px;
+margin:8px 0;
+border-radius:10px;
+text-decoration:none;
+}
+#parentArea button{font-size:15px}
+#parentArea [hidden]{display:none!important}
+</style>
+
+<section id="parentArea" hidden>
+<h2>🎁 SantaWunsch Elternbereich</h2>
+<p>Kleine Wünsche. Große Weihnachtsmagie.</p>
+<small>Hier können Erwachsene die erkannten Weihnachtswünsche prüfen, bearbeiten und nach passenden Produkten suchen.</small>
+
+<div id="parentCards"></div>
+
+<button id="parentAdd">＋ Wunsch hinzufügen</button>
+<button id="parentCopy">Wunschzettel kopieren</button>
+<button id="parentBack">Zurück zum Weihnachtsmann</button>
+
+<p><small>Testversion: Noch keine Live-Preise, Produktbilder oder Affiliate-Links. Die Händlerlinks öffnen eine Produktsuche. Bitte vor dem Öffnen alle Wunschangaben prüfen und persönliche Daten entfernen.</small></p>
+</section>
+
+<script>
+(function(){
+const area=document.getElementById('parentArea');
+const cards=document.getElementById('parentCards');
+const childView=document.querySelector('main');
+const oldSection=document.getElementById('list').closest('section');
+
+const open=document.createElement('button');
+open.textContent='🔒 Zum Elternbereich';
+oldSection.before(open);
+oldSection.hidden=true;
+
+function renderParents(){
+cards.replaceChildren();
+
+if(!wishes.length){
+const p=document.createElement('p');
+p.textContent='Noch keine Weihnachtswünsche vorhanden.';
+cards.appendChild(p);
+}
+
+wishes.forEach((w,i)=>{
+const card=document.createElement('div');
+card.className='parentWish';
+
+const title=document.createElement('h3');
+title.textContent='🎁 Wunsch '+(i+1);
+card.appendChild(title);
+
+const input=document.createElement('input');
+input.value=w.item;
+input.placeholder='Produkt oder Weihnachtswunsch';
+card.appendChild(input);
+
+const detail=document.createElement('input');
+detail.value=w.details.join(', ');
+detail.placeholder='Zubehör, Farbe oder weitere Angaben';
+card.appendChild(detail);
+
+const save=document.createElement('button');
+save.textContent='Änderungen übernehmen';
+save.onclick=()=>{
+w.item=input.value.trim();
+w.details=detail.value.trim()?[detail.value.trim()]:[];
+draw();
+renderParents();
+};
+card.appendChild(save);
+
+const remove=document.createElement('button');
+remove.textContent='Wunsch entfernen';
+remove.onclick=()=>{
+wishes.splice(i,1);
+draw();
+renderParents();
+};
+card.appendChild(remove);
+
+const heading=document.createElement('h4');
+heading.textContent='Bei Händlern suchen';
+card.appendChild(heading);
+
+const shops=[
+['Amazon','https://www.amazon.de/s?k='],
+['Smyths Toys','https://www.smythstoys.com/de/de-de/search/?text='],
+['Müller','https://www.mueller.de/suche/?q='],
+['OTTO','https://www.otto.de/suche/']
+];
+
+shops.forEach(([name,url])=>{
+const link=document.createElement('a');
+link.className='parentShop';
+link.textContent=name+' – Produkte suchen';
+link.href=url+encodeURIComponent(w.item);
+link.target='_blank';
+link.rel='noopener noreferrer';
+link.onclick=e=>{
+if(!w.item.trim()){
+e.preventDefault();
+return;
+}
+if(!confirm('Geprüften Suchbegriff an '+name+' übertragen? '+w.item)){
+e.preventDefault();
+}
+};
+card.appendChild(link);
+});
+
+cards.appendChild(card);
+});
+}
+
+open.onclick=()=>{
+if(active||speaking||listening){
+alert('Bitte zuerst das Weihnachtsmanngespräch beenden.');
+return;
+}
+if(!confirm('Dieser Bereich ist ausschließlich für Erwachsene bestimmt. Möchtest du fortfahren?'))return;
+renderParents();
+childView.hidden=true;
+area.hidden=false;
+window.scrollTo(0,0);
+};
+
+document.getElementById('parentBack').onclick=()=>{
+area.hidden=true;
+childView.hidden=false;
+window.scrollTo(0,0);
+};
+
+document.getElementById('parentAdd').onclick=()=>{
+wishes.push({item:'',details:[]});
+draw();
+renderParents();
+};
+
+document.getElementById('parentCopy').onclick=async()=>{
+try{
+await navigator.clipboard.writeText(
+wishes.map((w,i)=>
+(i+1)+'. '+w.item+
+(w.details.length?' – '+w.details.join(', '):'')
+).join('\n')
+);
+alert('Wunschzettel kopiert!');
+}catch(e){
+alert('Kopieren momentan nicht verfügbar.');
+}
+};
+})();
+</script>
+
 </body>
 </html>
