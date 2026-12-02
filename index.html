@@ -23,6 +23,10 @@ label{display:block;margin:12px;font-size:15px}
 #parentArea input{border:1px solid #c9b57d;width:90%;box-sizing:border-box}
 .parentWish{background:white;border:1px solid #d5b66c;border-radius:15px;padding:15px;margin:15px 0}
 .parentShop{display:block;background:#103d30;color:white;padding:12px;margin:8px 0;border-radius:10px;text-decoration:none}
+
+.productPreview{border:1px solid #d5b66c;background:#fff8e7;border-radius:12px;padding:12px;margin:16px 0}
+.productPreview h4{margin:4px 0 10px}
+.demoOffer{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 0;border-top:1px solid #d5b66c;font-size:16px}
 </style>
 </head>
 <body>
@@ -1063,6 +1067,57 @@ document.querySelectorAll('small').forEach(el=>{
     el.textContent = 'SantaWunsch – Version 1.7';
   }
 });controls();
+
+// SantaWunsch 1.8 – lokale Produktvorschau, keine Händlerabfrage
+const renderParents17 = renderParents;
+renderParents = function(){
+  renderParents17();
+  document.querySelectorAll('.parentWish').forEach((card,i)=>{
+    const wish=wishes[i];
+    const panel=document.createElement('div');
+    panel.className='productPreview';
+    const heading=document.createElement('h4');
+    heading.textContent='Produktübersicht';
+    panel.appendChild(heading);
+    const note=document.createElement('small');
+    note.textContent='DEMO – keine echten Angebote, Preise oder Verfügbarkeiten. Keine Datenübertragung.';
+    panel.appendChild(note);
+    const button=document.createElement('button');
+    button.textContent='🔎 Produktvorschau anzeigen';
+    panel.appendChild(button);
+    const results=document.createElement('div');
+    results.setAttribute('aria-live','polite');
+    panel.appendChild(results);
+    button.onclick=()=>{
+      results.replaceChildren();
+      const query=card.querySelector('input').value.trim();
+      if(!query || query!==wish.item){
+        results.textContent='Bitte zuerst den Wunsch eingeben und Änderungen übernehmen.';
+        return;
+      }
+      if(!/lego\s+city\s+feuerwehrstation/i.test(query)){
+        results.textContent='Für diesen Wunsch sind noch keine Produktdaten verfügbar. Die Händlersuche unten bleibt verfügbar.';
+        return;
+      }
+      const title=document.createElement('p');
+      title.textContent='🧱 LEGO City Feuerwehrstation – Beispielprodukt';
+      results.appendChild(title);
+      const offers=[['Smyths Toys',49.99],['OTTO',54.99],['Müller',59.99],['Amazon',62.99]];
+      offers.sort((a,b)=>a[1]-b[1]).forEach(([shop,price])=>{
+        const row=document.createElement('div');
+        row.className='demoOffer';
+        const name=document.createElement('span'); name.textContent=shop+' (Demo)';
+        const amount=document.createElement('strong'); amount.textContent=price.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+        row.append(name,amount); results.appendChild(row);
+      });
+    };
+    const anchor=card.querySelector('h4');
+    card.insertBefore(panel,anchor);
+  });
+};
+document.querySelectorAll('small').forEach(el=>{
+  if(el.textContent==='SantaWunsch – Version 1.7')el.textContent='SantaWunsch – Version 1.8';
+});
 </script>
 </body>
 </html>
