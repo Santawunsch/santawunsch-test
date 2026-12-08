@@ -1135,9 +1135,11 @@ say = async function(text, remember = true){
 
   await originalSay(text, false);
 
-  if(status.textContent.includes(
-    'Sprachdienst nicht verfügbar'
-  )){
+  if(
+  status.textContent.includes('Sprachdienst nicht verfügbar') ||
+  status.textContent.includes('Failed to fetch') ||
+  status.textContent.includes('NetworkError')
+){
     browserVoiceOnly = true;
     speakBrowser(text);
   }
