@@ -1159,7 +1159,77 @@ document.querySelectorAll('small').forEach(el=>{
 });
 
 controls();
+// SantaWunsch Version 2.0
+const singleWish20 = newWish;
 
+newWish = function(t){
+  const items = t
+    .split(/[,;]|\s+und\s+|\s+sowie\s+|\s+außerdem\s+/i)
+    .map(item => item
+      .replace(/^(ich wünsche mir|ich möchte|ich hätte gerne|ich will|noch dazu)\s+/i,'')
+      .trim()
+    )
+    .filter(item => item.length > 2);
+
+  if(items.length < 2){
+    singleWish20(t);
+    return;
+  }
+
+  pending = '';
+  questions = 0;
+
+  items.forEach(item => {
+    if(!wishes.some(w => clean(w.item) === clean(item))){
+      wishes.push({
+        item: item,
+        details: []
+      });
+    }
+  });
+
+  stage = 'more';
+
+  if(items.length >= 3){
+    say('Ho, ho, ho! Das sind ja schon viele schöne Wünsche! Die schreibe ich dir alle einzeln auf deinen Wunschzettel. Ist dein Wunschzettel damit fertig?');
+    stage = 'multiFinish';
+  }else{
+    say('Oh, gleich zwei schöne Wünsche! Die schreibe ich dir beide auf. Hast du noch einen Wunsch?');
+  }
+};
+
+const previousReply20 = reply;
+
+reply = function(raw){
+  if(!active || speaking)return;
+
+  if(stage === 'multiFinish'){
+    const t = normalize(raw);
+    const x = clean(t);
+
+    $('heard').textContent = 'Verstanden: ' + t;
+
+    if(positive(x) || /^(fertig|das war.?s|keine weiteren wünsche)$/.test(x)){
+      finish();
+    }else if(negative(x)){
+      stage = 'wish';
+      say('Na, dann erzähl mir davon!');
+    }else{
+      newWish(t);
+    }
+    return;
+  }
+
+  previousReply20(raw);
+};
+
+document.querySelectorAll('small').forEach(el=>{
+  if(el.textContent.includes('SantaWunsch – Version')){
+    el.textContent = 'SantaWunsch – Version 2.0';
+  }
+});
+
+controls();
 </script>
 </body>
 </html>
