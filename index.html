@@ -1118,6 +1118,46 @@ renderParents = function(){
 document.querySelectorAll('small').forEach(el=>{
   if(el.textContent==='SantaWunsch – Version 1.7')el.textContent='SantaWunsch – Version 1.8';
 });
+// SantaWunsch Version 1.9
+
+say = async function(text, remember = true){
+  if(remember){
+    history.push({
+      role:'assistant',
+      content:text
+    });
+  }
+
+  if(browserVoiceOnly){
+    speakBrowser(text);
+    return;
+  }
+
+  await originalSay(text, false);
+
+  if(status.textContent.includes(
+    'Sprachdienst nicht verfügbar'
+  )){
+    browserVoiceOnly = true;
+    speakBrowser(text);
+  }
+};
+
+film.onended = ()=>{
+  if(!active)return;
+  stage = 'name';
+  speaking = false;
+  say('Na, wie heißt du denn?', false);
+};
+
+document.querySelectorAll('small').forEach(el=>{
+  if(el.textContent === 'SantaWunsch – Version 1.8'){
+    el.textContent = 'SantaWunsch – Version 1.9';
+  }
+});
+
+controls();
+
 </script>
 </body>
 </html>
