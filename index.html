@@ -1229,6 +1229,117 @@ document.querySelectorAll('small').forEach(el=>{
   }
 });
 
+  controls();
+  // SantaWunsch Version 2.1
+
+newWish = async function(t){
+  stopListening();
+  stopAudio();
+
+  const token = generation;
+  speaking = true;
+  controls();
+
+  status.textContent =
+    'Der Weihnachtsmann hört deine Wünsche ...';
+
+  let items = [];
+
+  controller = new AbortController();
+
+  try{
+    const r = await fetch(KI,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        password,
+        text:
+          'Erkenne alle einzelnen Weihnachtswünsche im folgenden Satz. '+
+          'Auch ohne Kommas oder das Wort und. '+
+          'Behalte zusammengehöriges Zubehör beim Produkt. '+
+          'Erfinde keine Wünsche. '+
+          'Antworte ausschließlich als JSON-Array aus Texten. '+
+          'Beispiel: ein Auto eine Puppe und ein Pony ergibt '+
+          '["Auto","Puppe","Pony"]. '+
+          'Satz: '+JSON.stringify(t),
+        history:[]
+      }),
+      signal:controller.signal
+    });
+
+    if(!r.ok)throw new Error('KI');
+
+    const data = await r.json();
+    const match = String(data.reply || '')
+      .match(/\[[\s\S]*?\]/);
+
+    if(match){
+      const parsed = JSON.parse(match[0]);
+
+      if(Array.isArray(parsed)){
+        items = parsed
+          .filter(v => typeof v === 'string')
+          .map(v => v.trim())
+          .filter(v => v.length > 1 && v.length < 250)
+          .slice(0,12);
+      }
+    }
+
+  }catch(e){}
+
+  if(token !== generation || !active)return;
+
+  speaking = false;
+  controls();
+
+  if(!items.length){
+    items = t
+      .replace(/^(ich wünsche mir|ich möchte|ich hätte gerne)\s+/i,'')
+      .split(/[,;]|\s+und\s+|\s+sowie\s+|\s+(?<!mit\s)(?=ein(?:e|en)?\s+)/i)
+      .map(v => v.trim())
+      .filter(v => v.length > 2);
+  }
+
+  if(items.length < 2){
+    singleWish20(items[0] || t);
+    return;
+  }
+
+  pending = '';
+  questions = 0;
+
+  items.forEach(item=>{
+    if(!wishes.some(w=>clean(w.item)===clean(item))){
+      wishes.push({item,details:[]});
+    }
+  });
+
+  if(items.length >= 3){
+    stage = 'multiFinish';
+
+    say(
+      'Ho, ho, ho! Das sind ja schon viele schöne Wünsche! '+
+      'Die schreibe ich dir alle auf deinen Wunschzettel. '+
+      'Ist dein Wunschzettel damit fertig?'
+    );
+
+  }else{
+    stage = 'more';
+
+    say(
+      'Oh, gleich zwei schöne Wünsche! '+
+      'Die schreibe ich dir beide auf. '+
+      'Hast du noch einen Wunsch?'
+    );
+  }
+};
+
+document.querySelectorAll('small').forEach(el=>{
+  if(el.textContent.includes('SantaWunsch – Version')){
+    el.textContent = 'SantaWunsch – Version 2.1';
+  }
+});
+
 controls();
 </script>
 </body>
