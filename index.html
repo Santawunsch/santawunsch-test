@@ -216,6 +216,11 @@ throw new Error(r.status===403?'Falsches Testpasswort':'Sprachdienst nicht verf�
 const blob=await r.blob();
 if(token!==generation)return;
 
+if(!blob.size || (blob.type && !blob.type.startsWith("audio/") && blob.type !== "application/octet-stream")){
+throw new Error("Sprachdienst nicht verfügbar");
+}
+player.muted=false;
+player.volume=1;
 player.src=URL.createObjectURL(blob);
 player.hidden=false;
 player.defaultPlaybackRate=.93;
@@ -242,6 +247,7 @@ if(token!==generation)return;
 speaking=false;
 controls();
 status.textContent=s+' – Audiofehler';
+if(active){browserVoiceOnly=true; speakBrowser(s); return;}
 if(!active){
 password='';
 childName='';
@@ -253,7 +259,7 @@ try{
 await player.play();
 }catch(e){
 if(token===generation){
-status.textContent=s+' – Bitte Play drücken.';
+status.textContent=s+' – Automatische Wiedergabe blockiert. Bitte ▶ im Audioplayer drücken.';
 }
 }
 
@@ -348,6 +354,11 @@ status.textContent='Der Weihnachtsmann ist am Apparat …';
 film.currentTime=0;
 
 const token=generation;
+// Audioplayer innerhalb des Start-Klicks für spätere Wiedergabe freigeben.
+player.muted=false;
+player.volume=1;
+player.src='data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==';
+player.play().catch(()=>{});
 
 film.play().catch(()=>{
 if(active&&token===generation){
@@ -919,7 +930,7 @@ function speakBrowser(text){
   const token = generation;
 
   if(!window.speechSynthesis){
-    status.textContent = text;
+    status.textContent = text + ' – Keine Ersatzstimme verfügbar.';
     controls();
     return;
   }
@@ -973,6 +984,7 @@ function speakBrowser(text){
     done();
   };
 
+  speechSynthesis.resume();
   speechSynthesis.speak(speech);
 }
 
@@ -1139,7 +1151,8 @@ say = async function(text, remember = true){
   if(
   status.textContent.includes('Sprachdienst nicht verfügbar') ||
   status.textContent.includes('Failed to fetch') ||
-  status.textContent.includes('NetworkError')
+  status.textContent.includes('NetworkError') ||
+  status.textContent.includes('Load failed')
 ){
     browserVoiceOnly = true;
     speakBrowser(text);
@@ -1383,7 +1396,7 @@ controls = function(){
 };
 document.querySelectorAll('small').forEach(el=>{
   if(el.textContent.includes('SantaWunsch – Version')){
-    el.textContent = 'SantaWunsch – Version 2.2';
+    el.textContent = 'SantaWunsch – Version 2.3';
   }
 });
 controls();
