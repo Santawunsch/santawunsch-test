@@ -36,7 +36,6 @@ label{display:block;margin:12px;font-size:15px}
 <p>Kleine Wünsche. Große Weihnachtsmagie.</p>
 
 <video id="film" src="5801.mp4" playsinline preload="metadata"></video>
-<video id="listenFilm" src="santa-zuhoeren.mp4" playsinline muted preload="auto" hidden></video>
 
 <p id="status">Ruf den Weihnachtsmann an!</p>
 <p id="heard"></p>
@@ -187,99 +186,50 @@ return s.replace(/ho[\s,!.…]+ho[\s,!.…]+ho[!.…]*/gi,'Ho! ... Ho! ... Ho!')
 async function say(s,remember=true){
 stopListening();
 stopAudio();
-
-if(remember){
-history.push({role:'assistant',content:s});
-}
-
+if(remember)history.push({role:'assistant',content:s});
 const token=generation;
 speaking=true;
 controls();
 status.textContent=s;
 controller=new AbortController();
-
+const signal=controller.signal;
+function done(){
+ if(token!==generation)return;
+ speaking=false; player.hidden=true; controls();
+ if(active)scheduleListening();
+ else{password='';childName='';history=[];}
+}
+function fail(message){
+ if(token!==generation)return;
+ speaking=false; player.hidden=true; controls();
+ status.textContent=s+' – Stimme Bill: '+message;
+ if(!active){password='';childName='';history=[];}
+}
 try{
-const r=await fetch(API,{
-method:'POST',
-headers:{'Content-Type':'application/json'},
-body:JSON.stringify({
-password,
-text:voiceText(s)
-}),
-signal:controller.signal
-});
-
-if(!r.ok){
-throw new Error(r.status===403?'Falsches Testpasswort':'Sprachdienst nicht verfügbar');
-}
-
-const blob=await r.blob();
-if(token!==generation)return;
-
-if(!blob.size || (blob.type && !blob.type.startsWith("audio/") && blob.type !== "application/octet-stream")){
-throw new Error("Sprachdienst nicht verfügbar");
-}
-player.muted=false;
-player.volume=1;
-player.src=URL.createObjectURL(blob);
-player.hidden=false;
-player.defaultPlaybackRate=.93;
-player.playbackRate=.93;
-player.preservesPitch=true;
-
-player.onended=()=>{
-if(token!==generation)return;
-speaking=false;
-player.hidden=true;
-controls();
-
-if(active){
-scheduleListening();
-}else{
-password='';
-childName='';
-history=[];
-}
-};
-
-player.onerror=()=>{
-if(token!==generation)return;
-speaking=false;
-controls();
-status.textContent=s+' – Audiofehler';
-if(active){browserVoiceOnly=true; speakBrowser(s); return;}
-if(!active){
-password='';
-childName='';
-history=[];
-}
-};
-
-try{
-await player.play();
+ let blob;
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password,text:voiceText(s)}),signal});
+   if(!r.ok){const err=new Error('HTTP '+r.status);err.http=r.status;throw err;}
+   blob=await r.blob();
+   if(!blob.size || (blob.type && !blob.type.startsWith('audio/') && blob.type!=='application/octet-stream'))throw new Error('Keine gültige Audiodatei');
+   break;
+  }catch(e){
+   if(signal.aborted||attempt===1||(e.http && e.http<500))throw e;
+   await new Promise(resolve=>setTimeout(resolve,700));
+  }
+ }
+ if(token!==generation)return;
+ player.muted=false;player.volume=1;
+ player.src=URL.createObjectURL(blob);
+ player.hidden=false;player.defaultPlaybackRate=.93;player.playbackRate=.93;player.preservesPitch=true;
+ player.onended=done;
+ player.onerror=()=>fail('Audio konnte nicht abgespielt werden.');
+ try{await player.play();}catch(e){if(token===generation)status.textContent=s+' – Bitte ▶ im Audioplayer drücken ('+e.name+').';}
 }catch(e){
-if(token===generation){
-status.textContent=s+' – Automatische Wiedergabe blockiert. Bitte ▶ im Audioplayer drücken.';
-}
-}
-
-}catch(e){
-if(token!==generation)return;
-speaking=false;
-
-if(e.message==='Falsches Testpasswort'){
-active=false;
-$('login').hidden=false;
-}
-
-if(!active){
-password='';
-childName='';
-history=[];
-}
-
-status.textContent=s+' – '+e.message;
-controls();
+ if(token!==generation)return;
+ if(e.http===403){active=false;$('login').hidden=false;}
+ fail(e.http===403?'Testpasswort prüfen (HTTP 403).':e.http?'Sprachdienst HTTP '+e.http+'.':e instanceof TypeError?'Netzwerkfehler (Verbindung oder CORS prüfen).':e.message);
 }
 }
 
@@ -354,11 +304,6 @@ status.textContent='Der Weihnachtsmann ist am Apparat …';
 film.currentTime=0;
 
 const token=generation;
-// Audioplayer innerhalb des Start-Klicks für spätere Wiedergabe freigeben.
-player.muted=false;
-player.volume=1;
-player.src='data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==';
-player.play().catch(()=>{});
 
 film.play().catch(()=>{
 if(active&&token===generation){
@@ -909,115 +854,6 @@ $('heard').textContent='';
 $('answer').value='';
 renderParents();
 };
-// SantaWunsch Version 1.6
-const originalSay = say;
-const originalStopAudio = stopAudio;
-let browserVoiceOnly = false;
-let browserSpeech = null;
-
-stopAudio = function(){
-  originalStopAudio();
-  if(window.speechSynthesis){
-    window.speechSynthesis.cancel();
-  }
-  browserSpeech = null;
-};
-
-function speakBrowser(text){
-  stopListening();
-  stopAudio();
-
-  const token = generation;
-
-  if(!window.speechSynthesis){
-    status.textContent = text + ' – Keine Ersatzstimme verfügbar.';
-    controls();
-    return;
-  }
-
-  speaking = true;
-  controls();
-  status.textContent = text;
-
-  const speech = new SpeechSynthesisUtterance(text);
-  speech.lang = 'de-DE';
-  speech.rate = 0.88;
-  speech.pitch = 0.85;
-  speech.volume = 1;
-
-  const voices = speechSynthesis.getVoices();
-
-  const germanVoice =
-    voices.find(v =>
-      v.lang.startsWith('de') &&
-      /male|stefan|hans|markus/i.test(v.name) &&
-      !/female/i.test(v.name)
-    ) ||
-    voices.find(v => v.lang.startsWith('de'));
-
-  if(germanVoice){
-    speech.voice = germanVoice;
-  }
-
-  browserSpeech = speech;
-
-  function done(){
-    if(token !== generation)return;
-
-    speaking = false;
-    browserSpeech = null;
-    controls();
-
-    if(active){
-      scheduleListening();
-    }else{
-      password = '';
-      childName = '';
-      history = [];
-    }
-  }
-
-  speech.onend = done;
-  speech.onerror = ()=>{
-    status.textContent =
-      text + ' – Ersatzstimme nicht verfügbar.';
-    done();
-  };
-
-  speechSynthesis.resume();
-  speechSynthesis.speak(speech);
-}
-
-say = async function(text, remember = true){
-  if(browserVoiceOnly){
-    if(remember){
-      history.push({
-        role:'assistant',
-        content:text
-      });
-    }
-    speakBrowser(text);
-    return;
-  }
-
-  await originalSay(text, remember);
-
-  if(status.textContent.includes(
-    'Sprachdienst nicht verfügbar'
-  )){
-    browserVoiceOnly = true;
-    speakBrowser(text);
-  }
-};
-
-document.querySelectorAll('small').forEach(el=>{
-  if(el.textContent.includes(
-    'SantaWunsch – Version 1.5'
-  )){
-    el.textContent =
-      'SantaWunsch – Version 1.6';
-  }
-});
 // SantaWunsch Version 1.7
 const previousRenderParents = renderParents;
 
@@ -1076,7 +912,7 @@ renderParents = function(){
 };
 
 document.querySelectorAll('small').forEach(el=>{
-  if(el.textContent.includes('SantaWunsch – Version 1.6')){
+  if(el.textContent.includes('SantaWunsch – Version 1.5')){
     el.textContent = 'SantaWunsch – Version 1.7';
   }
 });controls();
@@ -1132,32 +968,6 @@ document.querySelectorAll('small').forEach(el=>{
   if(el.textContent==='SantaWunsch – Version 1.7')el.textContent='SantaWunsch – Version 1.8';
 });
 // SantaWunsch Version 1.9
-
-say = async function(text, remember = true){
-  if(remember){
-    history.push({
-      role:'assistant',
-      content:text
-    });
-  }
-
-  if(browserVoiceOnly){
-    speakBrowser(text);
-    return;
-  }
-
-  await originalSay(text, false);
-
-  if(
-  status.textContent.includes('Sprachdienst nicht verfügbar') ||
-  status.textContent.includes('Failed to fetch') ||
-  status.textContent.includes('NetworkError') ||
-  status.textContent.includes('Load failed')
-){
-    browserVoiceOnly = true;
-    speakBrowser(text);
-  }
-};
 
 film.onended = ()=>{
   if(!active)return;
@@ -1350,55 +1160,10 @@ newWish = async function(t){
 
 document.querySelectorAll('small').forEach(el=>{
   if(el.textContent.includes('SantaWunsch – Version')){
-    el.textContent = 'SantaWunsch – Version 2.1';
+    el.textContent = 'SantaWunsch – Version 2.4';
   }
 });
 
-controls();
-
-// SantaWunsch 2.2 – stummes Zuhörvideo
-const listenFilm = $('listenFilm');
-const listenStart = 5;
-let showingListenFilm = false;
-listenFilm.muted = true;
-function playListenFilm(){
-  if(!showingListenFilm || listenFilm.readyState < 1)return;
-  if(listenFilm.duration <= listenStart){return;}
-  if(listenFilm.currentTime < listenStart || listenFilm.ended){
-    listenFilm.currentTime = listenStart;
-  }
-  listenFilm.play().catch(()=>{});
-}
-listenFilm.addEventListener('loadedmetadata', playListenFilm);
-listenFilm.addEventListener('ended', playListenFilm);
-listenFilm.addEventListener('error', ()=>{
-  listenFilm.hidden = true;
-  film.hidden = false;
-});
-const controls21 = controls;
-controls = function(){
-  controls21();
-  const shouldShow = active && listening && !speaking;
-  if(shouldShow === showingListenFilm)return;
-  showingListenFilm = shouldShow;
-  if(shouldShow && !listenFilm.error){
-    film.hidden = true;
-    listenFilm.hidden = false;
-    if(listenFilm.readyState >= 1 && listenFilm.duration > listenStart){
-      listenFilm.currentTime = listenStart;
-    }
-    playListenFilm();
-  }else{
-    listenFilm.pause();
-    listenFilm.hidden = true;
-    film.hidden = false;
-  }
-};
-document.querySelectorAll('small').forEach(el=>{
-  if(el.textContent.includes('SantaWunsch – Version')){
-    el.textContent = 'SantaWunsch – Version 2.3';
-  }
-});
 controls();
 </script>
 </body>
